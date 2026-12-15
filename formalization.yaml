@@ -1,0 +1,156 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+# formalization.yaml (v0.4): repo-root metadata for formalization projects.
+
+version: "v0.4"
+
+project:
+  name: "A constant-competitive algorithm for online TSP"
+  description: >-
+    In online TSP with arbitrary insertions, points of a metric space (requests) arrive one at a
+    time, and an online algorithm maintains a tour, that is, a cyclic ordering, of all requests
+    received so far. Each new request is inserted between two consecutive points of the current
+    tour, and the relative order of the earlier requests is never changed. This project formalizes
+    the theorem that there is a deterministic online algorithm whose tour, after every arrival and
+    in every metric space, is at most C times as long as a shortest tour through the requests
+    received so far, for an absolute constant C with 0 < C < 5 * 10^24. Insertion algorithms with
+    competitive ratio O(log n) have been known since Rosenkrantz, Stearns, and Lewis (1977), and
+    whether a constant ratio is possible was asked by Azar, Panigrahi, and Vardi (ICALP 2026).
+    The compared theorem OnlineTSP.exists_constant_competitive_online_tsp states that a single
+    function A, which maps the list of requests received so far (in order of arrival) to the
+    current tour and works in every metric space, (1) performs legal insertions, (2) returns a
+    permutation of the requests, (3) depends only on the distances between the requests, in the
+    sense that relabeling the requests by a distance-preserving map relabels the tour in the same
+    way, and (4) is C-competitive against every tour of the same requests. The algorithm maintains
+    a hierarchy of nets (a cover tree with the oldest candidate as the parent), lays the tree out
+    from left to right, and places each new point on the left or right of its parent by comparing
+    its distance to its grandparent with that of its parent. The analysis views a shortest tour as
+    a curve and uses a quantitative principle in the spirit of Jones's analyst's traveling
+    salesman theorem. The development also proves that an implementation with exact rational
+    arithmetic produces the same tours with a polynomial number of bit operations
+    (DeterministicInsertion.deterministic_online_metric_tsp); this is not part of the compared
+    theorem.
+  authors: ["Jakub Tarnawski"]
+  responsible_maintainers: ["Jakub Tarnawski"]
+  license: "Apache-2.0"
+
+sources:
+  - title: "A Constant-Competitive Algorithm for Online TSP"
+    authors: ["Jakub Tarnawski"]
+    type: "article"
+    location: "Theorem 1.1 (main theorem); Appendix A describes the formalization"
+    relationship: "formalizes"
+    note: >-
+      The paper presents the proof of this formalization, with the same constants. The
+      formalization was produced from an earlier unpublished manuscript by the same author, and the
+      paper was then written by tracing the formal proof (see the AI disclosure in the paper and the
+      automation section below). The paper is being posted to Hexagon; its identifier will be added
+      once available.
+    author_endorsement: "participated"
+  - title: "Online Metric TSP: Beyond the sqrt(n) Barrier"
+    authors: ["Yossi Azar", "Debmalya Panigrahi", "Or Vardi"]
+    id: "https://doi.org/10.4230/LIPIcs.ICALP.2026.18"
+    type: "article"
+    relationship: "background"
+    note: "Raises the question of whether online TSP with arbitrary insertions admits a constant competitive ratio."
+    author_endorsement: "not-contacted"
+  - title: "An Analysis of Several Heuristics for the Traveling Salesman Problem"
+    authors: ["Daniel J. Rosenkrantz", "Richard E. Stearns", "Philip M. Lewis II"]
+    id: "https://doi.org/10.1137/0206041"
+    type: "article"
+    relationship: "background"
+    note: "Shows that arbitrary insertion is O(log n)-competitive."
+    author_endorsement: "n/a"
+
+related_formalizations: []
+
+classification:
+  arxiv: ["cs.DS", "math.MG"]
+  msc2020: ["68W27", "68W25", "90C27"]
+
+status:
+  scope: >-
+    Complete formalization of the main theorem of the paper, including repeated requests, with the
+    same constants as the paper. The compared theorem covers the online model and the competitive
+    ratio; the polynomial bound on the bit operations of an exact implementation is proved in the
+    development (DeterministicInsertion.deterministic_online_metric_tsp) but is not part of the
+    compared theorem.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Classical.choice", "Quot.sound"]
+  main_results:
+  - declaration: "OnlineTSP.exists_constant_competitive_online_tsp"
+    file: "Solution.lean"
+    sorry_count: 0
+    axioms: ["propext", "Classical.choice", "Quot.sound"]
+    comparator_config: "comparator.json"
+    literature_dependencies: []
+  - declaration: "DeterministicInsertion.deterministic_online_metric_tsp"
+    file: "DeterministicInsertion/AdaptiveBinary.lean"
+    sorry_count: 0
+    axioms: ["propext", "Classical.choice", "Quot.sound"]
+    literature_dependencies: []
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["GPT 6.3 Astra"]
+      framework: "Custom research harness with frontier models from OpenAI, Anthropic, and Google, accessed through GitHub Copilot"
+      prompting_notes: >-
+        Mathematical research phase, before the formalization: found an initial
+        O(log log n)-competitive algorithm, building on ideas developed earlier by the harness, and
+        then, in interactive research with the human author, the simplified constant-competitive
+        algorithm with an informal proof (an 11-page manuscript).
+    - method: "agent"
+      models: ["GPT 6.2 Sol"]
+      framework: "GitHub Copilot"
+      prompting_notes: >-
+        Wrote the Lean formalization (the DeterministicInsertion library) from the informal
+        manuscript.
+    - method: "agent"
+      models: ["Claude Opus 5.5"]
+      framework: "GitHub Copilot"
+      prompting_notes: >-
+        Traced the formal proof and wrote the paper from it. For this registry submission, added the
+        module DeterministicInsertion/Equivariance.lean (the algorithm only uses distances), the
+        Challenge/Solution pair, the Comparator configuration, and this metadata file.
+  notes: >-
+    The human author directed the research and the writing; the Lean code was written by AI agents
+    and checked by the Lean kernel and by Comparator.
+
+fidelity:
+  divergences: >-
+    The paper defines the tour order level by level, while the formalization uses an equivalent
+    order on keys (Section 10 of the paper). The paper realizes a tour as a curve in the metric graph
+    of the requests, while the formalization uses the Frechet embedding into a sup-norm space;
+    both have the three properties of Lemma 2.5 of the paper that the analysis uses. In the
+    compared theorem, an online algorithm is modeled as a function from request lists to tours
+    that performs legal insertions and commutes with distance-preserving relabelings of the
+    requests; the running-time statement of Theorem 1.1 is proved separately and not compared.
+
+review:
+  status: "agent-reviewed"
+  reviewers: ["Claude Opus 5.5"]
+  notes: >-
+    The proof is machine-checked. The compared statement in Challenge.lean and its alignment with
+    the paper were checked by an AI agent; the human author is responsible for the statement.
+
+alignment:
+  namespace: "OnlineTSP"
+  statements:
+    - source: "Theorem 1.1 (competitive ratio, online model)"
+      lean: "OnlineTSP.exists_constant_competitive_online_tsp"
+      module: "Challenge"
+      status: "proved"
+      note: "Proved in Solution.lean from DeterministicInsertion.onlineTour_legal, onlineTour_perm, onlineTour_map, and onlineTour_competitive."
+    - source: "Theorem 1.1 (polynomial running time) and Section 10"
+      lean: "DeterministicInsertion.deterministic_online_metric_tsp"
+      module: "DeterministicInsertion.AdaptiveBinary"
+      status: "proved"
+      note: "Not part of the compared theorem."
+    - source: "Theorem 9.4 (distinct requests)"
+      lean: "DeterministicInsertion.Runs.competitive"
+      module: "DeterministicInsertion.Result"
+      status: "proved"
+      note: "Table 2 in Appendix A of the paper and the README list the correspondence for all main steps."
+
+acknowledgements: "Built on Mathlib."

@@ -30,10 +30,13 @@ lake build
 ```
 
 The library entry point is [DeterministicInsertion.lean](./DeterministicInsertion.lean),
-and all declarations are in the namespace `DeterministicInsertion`. The development
-consists of about 7,800 lines in 38 files. It contains no `sorry`, declares no
-axioms, and does not use `native_decide`. To list the axioms that the main theorem
-depends on, compile a file containing
+and its declarations are in the namespace `DeterministicInsertion`. The files
+[Challenge.lean](./Challenge.lean) and [Solution.lean](./Solution.lean) state and prove
+the main result in the namespace `OnlineTSP` (see below). The development consists of
+about 8,300 lines in 42 files. Apart from the deliberate placeholder in
+[Challenge.lean](./Challenge.lean), it contains no `sorry`; it declares no axioms and
+does not use `native_decide`. To list the axioms that the main theorem depends on,
+compile a file containing
 
 ```lean
 import DeterministicInsertion
@@ -43,9 +46,62 @@ import DeterministicInsertion
 with `lake env lean <file>`. The output lists only the standard axioms `propext`,
 `Classical.choice`, and `Quot.sound`.
 
-## Main theorem
+## Statement for auditing
 
-The combined statement is `deterministic_online_metric_tsp` in
+[Challenge.lean](./Challenge.lean) states the main result using only Mathlib, in a
+form that is short enough to audit:
+
+```lean
+theorem exists_constant_competitive_online_tsp :
+    ∃ C : ℝ, 0 < C ∧ C < 5 * 10 ^ 24 ∧
+      ∃ A : ∀ {β : Type u} [MetricSpace β], List β → List β,
+        (∀ {β : Type u} [MetricSpace β] (xs : List β) (x : β),
+          ∃ l r, A xs = l ++ r ∧ A (xs ++ [x]) = l ++ x :: r) ∧
+        (∀ {β : Type u} [MetricSpace β] (xs : List β), (A xs).Perm xs) ∧
+        (∀ {β γ : Type u} [MetricSpace β] [MetricSpace γ] (f : β → γ) (xs : List β),
+          (∀ a ∈ xs, ∀ b ∈ xs, dist (f a) (f b) = dist a b) → A (xs.map f) = (A xs).map f) ∧
+        (∀ {β : Type u} [MetricSpace β] (xs t : List β), t.Perm xs →
+          tourLength (A xs) ≤ C * tourLength t)
+```
+
+Here `A` maps the list of requests received so far, in order of arrival, to the
+current tour (a list, read cyclically), and the same `A` must work in every metric
+space. `tourLength` is the length of the closed tour, defined in
+[Challenge.lean](./Challenge.lean). The four properties are:
+
+1. **Legal insertions.** When a new request `x` arrives, the new tour is obtained from
+   the previous tour by inserting `x` at one position.
+2. **Every request is visited.** `A xs` is a permutation of `xs`, including repeated
+   requests.
+3. **Only distances are used.** Relabeling the requests by a map that preserves the
+   distances between them relabels the tour in the same way. So the tour depends only
+   on the order of arrival and on the distances between the requests, as for an online
+   algorithm that learns only these distances.
+4. **Constant competitive ratio.** The tour is at most `C` times as long as every tour
+   through the same requests, and in particular a shortest one, with `C < 5 * 10^24`.
+
+[Solution.lean](./Solution.lean) proves this statement from the development, with the
+same definitions of `pathLength` and `tourLength`. The algorithm is `onlineTour`, and
+property 3 is `onlineTour_map` in
+[Equivariance.lean](./DeterministicInsertion/Equivariance.lean). The file
+[comparator.json](./comparator.json) configures Lean's comparator, which checks that
+`Solution` proves exactly the statement in `Challenge`, using only the axioms
+`propext`, `Classical.choice`, and `Quot.sound`:
+
+```sh
+lake comparator --config comparator.json
+```
+
+The comparator builds the project in a `bwrap` sandbox (see `lake comparator --help`).
+The file [formalization.yaml](./formalization.yaml) records metadata about the project,
+such as its sources, licence, classification, and the use of AI, in the
+[formalization.yaml](https://github.com/mathlib-initiative/formalization.yaml) format.
+
+## Combined statement with the implementation
+
+The statement above does not include the running time. The combined statement, with
+the exact implementation and its bit-operation bound, is
+`deterministic_online_metric_tsp` in
 [AdaptiveBinary.lean](./DeterministicInsertion/AdaptiveBinary.lean):
 
 ```lean
@@ -104,6 +160,8 @@ Other useful entry points:
   [Online.lean](./DeterministicInsertion/Online.lean): legal insertions, preservation
   of the requests, and the competitive bound for every prefix of the requests,
   including repeated requests (Theorem 1.1 and Section 10 of the paper).
+- `onlineTour_map` in [Equivariance.lean](./DeterministicInsertion/Equivariance.lean):
+  the tour depends only on the distances between the requests.
 - `adaptiveBinaryTour_eq` and `adaptive_prefix_work_polynomial` in
   [AdaptiveBinary.lean](./DeterministicInsertion/AdaptiveBinary.lean): the exact
   implementation and its bit-operation bound (Section 10 of the paper).
@@ -180,3 +238,8 @@ in three points of presentation.
 | oriented, good, and mistaken nodes | `Oriented`, `Good`, `Mistaken` |
 | packing near anchors (Lemma 6.9) | `enlargement` |
 | constants `C_exc`, `C_src`, `C` | `exceptionalConstant`, `sourceConstant`, `competitiveConstant` |
+
+## License
+
+Copyright 2026 Jakub Tarnawski. Licensed under the Apache License, Version 2.0; see
+[LICENSE](./LICENSE).
