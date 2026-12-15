@@ -129,10 +129,13 @@ fidelity:
 
 review:
   status: "agent-reviewed"
-  reviewers: ["Claude Opus 5.5"]
+  reviewers: ["A separate AI review agent, run through GitHub Copilot"]
   notes: >-
-    The proof is machine-checked. The compared statement in Challenge.lean and its alignment with
-    the paper were checked by an AI agent; the human author is responsible for the statement.
+    The proof is machine-checked by the Lean kernel and by Lean's comparator. Challenge.lean was
+    written by Claude Opus 5.5 and then reviewed against the paper (Section 1.1 and Theorem 1.1) by
+    a separate AI review agent, which found it faithful within the disclosed scope (the running-time
+    statement is not part of it). The human author read the natural-language documentation of
+    Challenge.lean but did not check the Lean statement itself.
 
 alignment:
   namespace: "OnlineTSP"
