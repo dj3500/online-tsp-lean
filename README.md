@@ -194,7 +194,7 @@ The following table is Table 2 of the paper.
 | Theorem 8.7 (mistake budget) | `SelectedMarks.weight_le` (MistakeBudget.lean) |
 | Lemmas 9.1, 9.2 and 9.3 | `bad_sites_weight` (BadLevels.lean); `RegularAt.middle_center` (Finish.lean); `exists_exitCharge` (ExitCharges.lean) |
 | Theorem 9.4 | `frame_cycle_competitive` (Competitive.lean); `Runs.competitive` (Result.lean) |
-| Theorem 1.1, Section 10 | `RunsWithCopies.competitive` (Repeats.lean); `onlineTour_competitive` (Online.lean); `updateWork_polynomial` (BitCost.lean); `adaptiveBinaryTour_eq`, `adaptive_prefix_work_polynomial`, `deterministic_online_metric_tsp` (AdaptiveBinary.lean) |
+| Theorem 1.1, Section 10 | `RunsWithCopies.competitive` (Repeats.lean); `onlineTour_competitive` (Online.lean); `onlineTour_map` (Equivariance.lean); `updateWork_polynomial` (BitCost.lean); `adaptiveBinaryTour_eq`, `adaptive_prefix_work_polynomial`, `deterministic_online_metric_tsp` (AdaptiveBinary.lean) |
 
 ## Differences in presentation
 
