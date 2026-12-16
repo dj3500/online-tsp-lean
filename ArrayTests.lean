@@ -1,15 +1,17 @@
-import DeterministicInsertion.Extensions
+module
+
+public meta import DeterministicInsertion.Extensions
 
 open DeterministicInsertion DeterministicInsertion.Extension
 
 set_option linter.hashCommand false
 
-private def lineDistance (a b : ℕ) : BinaryDistance := ⟨a-b+(b-a),1⟩
+private meta def lineDistance (a b : ℕ) : BinaryDistance := ⟨a-b+(b-a),1⟩
 
-private def smallStream (xs : List ℕ) : Option (StreamState ℕ) :=
+private meta def smallStream (xs : List ℕ) : Option (StreamState ℕ) :=
   (binaryStream lineDistance 7 2 xs).map fun a => a.2.2
 
-private def cells (a : StreamState ℕ) : Layout ℕ :=
+private meta def cells (a : StreamState ℕ) : Layout ℕ :=
   a.layoutWith (binaryReservation 7 2)
 
 -- A zero-cost prefix becomes the sealed prefix. Another copy fills the first
