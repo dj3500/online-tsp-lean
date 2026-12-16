@@ -215,8 +215,10 @@ in three points of presentation.
   ([Walk.lean](./DeterministicInsertion/Walk.lean)). This realization has the three
   properties of Lemma 2.5, which are the only properties of the curve that the
   analysis uses.
-- **Hausdorff content and resolution length.** The quantities `H_s` and `Λ_s` of
-  Section 2.5 are formalized as `coverPrice` (covers by sets that carry an upper bound
+- **Measuring a curve at a given resolution.** The quantities `H_s` (the
+  1-dimensional Hausdorff measure at scale `s`) and `Λ_s` (the length measured by
+  inscribed polygons with pieces of diameter at most `s`) of Section 2.5 are
+  formalized as `coverPrice` (covers by sets that carry an upper bound
   on their diameter, [Covers.lean](./DeterministicInsertion/Covers.lean)) and
   `partitionPrice` (finite sets of admissible time intervals that contain a chain
   from `0` to `L`, [PartitionPrice.lean](./DeterministicInsertion/PartitionPrice.lean)).
