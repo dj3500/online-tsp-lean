@@ -1,22 +1,27 @@
-# A Constant-Competitive Algorithm for Online TSP: Lean formalization
+# A Constant-Competitive Algorithm for Online Metric TSP: Lean formalization
 
-This repository contains a Lean 4 formalization of the main theorem of the manuscript
+This repository contains a Lean 4 formalization of the three main upper bounds of the manuscript
 
-> Jakub Tarnawski. *A Constant-Competitive Algorithm for Online TSP.*
+> Jakub Tarnawski. *A Constant-Competitive Algorithm for Online Metric TSP.*
 
-In *online TSP with arbitrary insertions*, which the paper simply calls *online
-TSP*, points of a metric space arrive one at a time. An algorithm maintains a tour
-of all points received so far: each new point is inserted between two consecutive
-points of the current tour, and the relative order of the earlier points never
-changes. The paper gives the first constant-competitive algorithm for this problem.
-It is deterministic, runs in polynomial time, and keeps its tour within a constant
-factor of the length of a shortest tour after every arrival, in every metric space.
+In *online metric TSP*, points of a metric space arrive one at a time. An algorithm
+maintains a tour of all points received so far: each new point is inserted between
+two consecutive points of the current tour, and the relative order of the earlier
+points never changes. The paper gives the first constant-competitive algorithm for
+this problem (Theorem 1.1). It is deterministic, runs in polynomial time, and keeps
+its tour within a constant factor of the length of a shortest tour after every
+arrival, in every metric space. The paper also shows that a constant competitive
+ratio is possible in the array model with `n^(1+δ)` cells, for every fixed `δ > 0`
+(Theorem 1.2), and it proves a conjecture of David and Schul: their bound on sums of
+`β`-numbers of connected metric spaces holds without the doubling assumption
+(Theorem 1.4).
 
-The formalization covers the algorithm, the complete proof of the competitive
-bound with the same constants as in the paper, repeated requests, and a polynomial
-bound on the number of bit operations of an exact-arithmetic implementation. The
-paper follows the formal proof closely; its Appendix A describes the formalization.
-Section, lemma, and theorem numbers below refer to the current version of the paper.
+The formalization covers the algorithms, the complete proofs of Theorems 1.1, 1.2,
+and 1.4 with the same constants as in the paper, repeated requests, and polynomial
+bounds on the number of bit operations of exact-arithmetic implementations of both
+algorithms. The paper follows the formal proofs closely; its Appendix A describes the
+formalization. Section, lemma, and theorem numbers below refer to the current version
+of the paper.
 
 ## Building
 
@@ -32,8 +37,7 @@ lake build
 The library entry point is [DeterministicInsertion.lean](./DeterministicInsertion.lean),
 and its declarations are in the namespace `DeterministicInsertion`. The files
 [Challenge.lean](./Challenge.lean) and [Solution.lean](./Solution.lean) state and prove
-the main result in the namespace `OnlineTSP` (see below). The development consists of
-about 8,300 lines in 42 files. Apart from the deliberate placeholder in
+the three main results in the namespace `OnlineTSP` (see below). Apart from the deliberate placeholder in
 [Challenge.lean](./Challenge.lean), it contains no `sorry`; it declares no axioms and
 does not use `native_decide`. To list the axioms that the main theorem depends on,
 compile a file containing
@@ -41,15 +45,17 @@ compile a file containing
 ```lean
 import DeterministicInsertion
 #print axioms DeterministicInsertion.deterministic_online_metric_tsp
+#print axioms DeterministicInsertion.Extension.polynomial_array_online_tsp
+#print axioms DeterministicInsertion.Extension.david_schul_explicit
 ```
 
 with `lake env lean <file>`. The output lists only the standard axioms `propext`,
 `Classical.choice`, and `Quot.sound`.
 
-## Statement for auditing
+## Statements for auditing
 
-[Challenge.lean](./Challenge.lean) states the main result using only Mathlib, in a
-form that is short enough to audit:
+[Challenge.lean](./Challenge.lean) states the three main results using only Mathlib,
+in a form that is short enough to audit. The first is Theorem 1.1:
 
 ```lean
 theorem exists_constant_competitive_online_tsp :
@@ -80,12 +86,57 @@ space. `tourLength` is the length of the closed tour, defined in
 4. **Constant competitive ratio.** The tour is at most `C` times as long as every tour
    through the same requests, and in particular a shortest one, with `C < 5 * 10^24`.
 
-[Solution.lean](./Solution.lean) proves this statement from the development, with the
-same definitions of `pathLength` and `tourLength`. The algorithm is `onlineTour`, and
-property 3 is `onlineTour_map` in
-[Equivariance.lean](./DeterministicInsertion/Equivariance.lean). The file
+The second is Theorem 1.2, for the array model. Here `A n xs` is the content of the
+array after the requests `xs`, for the horizon `n`, as a list of pairs (cell, request),
+and `linearLength` is the length of the path through a list:
+
+```lean
+theorem exists_competitive_online_array {δ : ℝ} (hδ : 0 < δ) :
+    ∃ C : ℝ, 0 < C ∧
+      ∃ A : ∀ {β : Type u} [MetricSpace β], ℕ → List β → List (ℕ × β),
+        (∀ {β : Type u} [MetricSpace β] (n : ℕ) (xs : List β) (x : β), xs.length < n →
+          ∃ c : ℕ, c ∉ (A n xs).map Prod.fst ∧ (A n (xs ++ [x])).Perm ((c, x) :: A n xs)) ∧
+        (∀ {β : Type u} [MetricSpace β] (n : ℕ) (xs : List β), 0 < n → xs.length ≤ n →
+          (A n xs).Pairwise (fun a b => a.1 < b.1) ∧
+            (∀ a ∈ A n xs, a.1 < ⌊(n : ℝ) ^ (1 + δ)⌋₊) ∧ ((A n xs).map Prod.snd).Perm xs) ∧
+        (∀ {β γ : Type u} [MetricSpace β] [MetricSpace γ] (f : β → γ) (n : ℕ) (xs : List β),
+          (∀ a ∈ xs, ∀ b ∈ xs, dist (f a) (f b) = dist a b) →
+            A n (xs.map f) = (A n xs).map (fun a => (a.1, f a.2))) ∧
+        (∀ {β : Type u} [MetricSpace β] (n : ℕ) (xs t : List β), 0 < n → xs.length ≤ n →
+          t.Perm xs → linearLength ((A n xs).map Prod.snd) ≤ C * linearLength t)
+```
+
+The four properties say: every arrival writes the new request into one previously
+empty cell and keeps all other entries; the cells are distinct, listed in increasing
+order, and smaller than `⌊n^(1+δ)⌋`, and every request is stored exactly once; the
+algorithm uses only distances; and the path through the occupied cells from left to
+right is at most `C` times as long as every path through the same requests.
+
+The third is Theorem 1.4. Here `betaSquared z s` is the square of the `β`-number of the
+closed ball of center `z` and radius `s` (the supremum, over triples of points of the
+ball, of the sum of the two shorter sides minus the longest side, divided by `s`), and
+`μH[1]` is Mathlib's one-dimensional Hausdorff measure, which gives an interval its
+length. The constant `C` is chosen before the space, so it depends only on `A` and `p`:
+
+```lean
+theorem david_schul_without_doubling {A p : ℝ} (hA : 1 ≤ A) (hp : 2 < p) :
+    ∃ C : ℝ, 0 < C ∧
+      ∀ {Y : Type u} [MetricSpace Y] [MeasurableSpace Y] [BorelSpace Y],
+        IsPreconnected (Set.univ : Set Y) →
+        ∀ X : ℤ → Set Y, (∀ i, (X i).Pairwise fun z w => (2 : ℝ) ^ (-i) ≤ dist z w) →
+          (∑' q : {q : ℤ × Y // q.2 ∈ X q.1},
+            ENNReal.ofReal (betaSquared q.1.2 (A * (2 : ℝ) ^ (-q.1.1)) ^ (p / 2) *
+              (A * (2 : ℝ) ^ (-q.1.1)))) ≤
+            ENNReal.ofReal C * μH[1] (Set.univ : Set Y)
+```
+
+[Solution.lean](./Solution.lean) proves the three statements from the development, with
+the same definitions. For the first, the algorithm is `onlineTour`, and property 3 is
+`onlineTour_map` in [Equivariance.lean](./DeterministicInsertion/Equivariance.lean).
+For the second, the algorithm is `Extension.arrayLayout q` for an integer `q` with
+`3 / q ≤ δ`; for the third, the constant is `Extension.davidSchulConstant`. The file
 [comparator.json](./comparator.json) configures Lean's comparator, which checks that
-`Solution` proves exactly the statement in `Challenge`, using only the axioms
+`Solution` proves exactly the statements in `Challenge`, using only the axioms
 `propext`, `Classical.choice`, and `Quot.sound`:
 
 ```sh
@@ -99,7 +150,7 @@ such as its sources, licence, classification, and the use of AI, in the
 
 ## Combined statement with the implementation
 
-The statement above does not include the running time. The combined statement, with
+The statement of Theorem 1.1 above does not include the running time. The combined statement, with
 the exact implementation and its bit-operation bound, is
 `deterministic_online_metric_tsp` in
 [AdaptiveBinary.lean](./DeterministicInsertion/AdaptiveBinary.lean):
@@ -170,9 +221,57 @@ The geometric ingredients of the proof (the tour curve, the budget for exception
 sites, the mistake budget, and the exit charges) are proved inside the development;
 they are not hypotheses of the main theorem.
 
+## Extensions
+
+[DeterministicInsertion/Extensions.lean](./DeterministicInsertion/Extensions.lean)
+imports the formalization of Theorems 1.2 and 1.4 (Sections 6.3, 11, and 12 of the
+paper). The names in this section are in `DeterministicInsertion.Extension`, unless
+stated otherwise.
+
+| Result | Lean declaration |
+|---|---|
+| Lemmas 6.4 and 6.6 at a general precision `e` | `bend_price_drop_at` ([Bends.lean](./DeterministicInsertion/Bends.lean)), `chart_failure_drop_at` ([ChartFailures.lean](./DeterministicInsertion/ChartFailures.lean)), both in `DeterministicInsertion` |
+| Theorem 6.10 and Lemmas 6.11–6.12: chart failures at precision `ε / 2^m`, with no upper bound on the levels | `chart_failure_weight_variable`, `sparse_chart_failures`, `shifted_enlargement` ([Precision.lean](./DeterministicInsertion/Extensions/Precision.lean)) |
+| Theorem 1.2: polynomial-size online array, including rational implementation and polynomial bit work | `polynomial_array_online_tsp` ([ArrayResult.lean](./DeterministicInsertion/Extensions/ArrayResult.lean)) |
+| Lemmas 11.1–11.2: ordered blocks and the weight of all children of disordered blocks | `ordered_slots` ([Grouped.lean](./DeterministicInsertion/Extensions/Grouped.lean)), `disordered_weight` ([Disorder.lean](./DeterministicInsertion/Extensions/Disorder.lean)) |
+| Section 11.2 and Lemma 11.3: placement of a batch, which never moves a request | `groupedRouting` ([GroupedRouting.lean](./DeterministicInsertion/Extensions/GroupedRouting.lean)), `localSlot` ([Slots.lean](./DeterministicInsertion/Extensions/Slots.lean)), `Routing.cells_prefix` ([Routing.lean](./DeterministicInsertion/Extensions/Routing.lean)), `Snapshot.batchPlacements_extend` ([SnapshotBatch.lean](./DeterministicInsertion/Extensions/SnapshotBatch.lean)) |
+| Lemma 11.4: overflow weight and the root-copy bound | `CopyBudget.overflow_bound` ([ArrayBudget.lean](./DeterministicInsertion/Extensions/ArrayBudget.lean)), `Routing.forest_overflow` ([CopyForest.lean](./DeterministicInsertion/Extensions/CopyForest.lean)) |
+| Lemma 11.5: rearranging pieces | `Piece.delta_trans`, `Piece.delta_join`, `Piece.delta_permute` ([Pieces.lean](./DeterministicInsertion/Extensions/Pieces.lean)) |
+| Proposition 11.6: one batch uses the prescribed cell range and has the claimed path cost | `grouped_batch_cells` ([GroupedRouting.lean](./DeterministicInsertion/Extensions/GroupedRouting.lean)), `grouped_batch_path_cost` ([OneBatch.lean](./DeterministicInsertion/Extensions/OneBatch.lean)), `Snapshot.batchRead_bound` ([SnapshotBatch.lean](./DeterministicInsertion/Extensions/SnapshotBatch.lean)) |
+| Lemma 11.7 and the proof of Theorem 1.2: epochs, batches, total space and cost | `batch_capacity_sum`, `epoch_length_sum` ([Epochs.lean](./DeterministicInsertion/Extensions/Epochs.lean)), `scheduled_reservations_fit` ([ArrayTotals.lean](./DeterministicInsertion/Extensions/ArrayTotals.lean)), `arrayState_space`, `arrayState_competitive`, `arrayLayout_valid` ([ArrayCorrect.lean](./DeterministicInsertion/Extensions/ArrayCorrect.lean)) |
+| Theorem 1.4: David–Schul without doubling, with the displayed constant | `david_schul_explicit`, `david_schul_without_doubling` ([DavidSchul.lean](./DeterministicInsertion/Extensions/DavidSchul.lean)) |
+| Lemmas 12.1–12.3: charts bound minimum defects, finite sample tours, balls with large `β`-numbers | `ChartOn.minDefect_le`, `beta_level_weight` ([DavidSchul.lean](./DeterministicInsertion/Extensions/DavidSchul.lean)), `finite_sample_tour` ([FiniteSample.lean](./DeterministicInsertion/Extensions/FiniteSample.lean)) |
+
+The David–Schul theorem uses Mathlib's normalization of one-dimensional
+Hausdorff measure, and an `ENNReal` sum, so infinite measure and arbitrary
+index sets are covered. It uses `betaSquared ^ (p / 2)` for `β^p`. The constant
+of `david_schul_explicit` depends only on `A` and `p`; the statement
+`david_schul_without_doubling` of the development only asserts that some constant
+exists, and the version in [Challenge.lean](./Challenge.lean) states the uniform one.
+
+The array theorem uses a known horizon `n` and zero-based cell numbers. Each
+arrival writes exactly one previously empty cell, including repeated requests.
+Every prefix fits in `⌊n^(1+δ)⌋` cells, and the path obtained by reading occupied
+cells in order is within the stated constant factor of every offline permutation.
+Relabeling requests without changing their distances preserves the cell numbers.
+
+[SnapshotBatch.lean](./DeterministicInsertion/Extensions/SnapshotBatch.lean)
+proves the batch bounds for the actual guide.
+[ArrayExecutable.lean](./DeterministicInsertion/Extensions/ArrayExecutable.lean)
+proves that `binaryArray` returns the same layout as the geometric allocator.
+It maintains the guide on the visible prefix, computes its band from an unreduced
+sum of rational distances, and finds grouped ancestors and cell numbers by
+scanning recorded entries and copies. It does not compute the offline optimum.
+[ArrayComplexity.lean](./DeterministicInsertion/Extensions/ArrayComplexity.lean)
+bounds the searches, scans, and integer word sizes, and gives the explicit
+schoolbook bit-work bound `arrayPolynomial q n B` for `B`-bit distance words.
+The bound counts distance lookups, not the cost of an external distance oracle.
+Run the exact-arithmetic regressions with `lake env lean ArrayTests.lean`.
+
 ## Correspondence with the paper
 
-The following table is Table 2 of the paper.
+The following table is Table 2 of the paper; Table 3 is the table in the section on
+extensions above.
 
 | Result in the paper | Lean declarations (file) |
 |---|---|
@@ -184,7 +283,7 @@ The following table is Table 2 of the paper.
 | Lemmas 2.7 and 2.9 | `walk_coverPrices` (Covers.lean); `walk_partitionPrices` (PartitionPrice.lean); `sum_rescaled_price_drops` (Prices.lean) |
 | Section 5 (charts) | `ChartOn.same_side`, `ChartOn.agree_of_agree`, `ChartOn.bit_correct`, `ChartOn.parent_mono`, `ChartOn.single_child_on_side` (Charts.lean); `ChartOn.match_by_pair` (Orientation.lean); `DefectOn.chart_of_near_passage` (ChartFailures.lean); `BallPassage.visits_inner_ball`, `BallPassage.matched_step` (Passages.lean); `ChartOn.card_near_site` (Charges.lean) |
 | Definition 6.1, Theorem 6.2 | `RegularAt` (Finish.lean); `OfflineTour.nonregular_separated_weight` (Offline.lean) |
-| Lemmas 6.4, 6.5, 6.6 and 6.7 | `bend_weight` (Bends.lean); `coverPrice_passage_packets` (Enlargement.lean); `chart_failure_weight` (ChartFailures.lean); `OfflineTour.empty_stretch_weight` (Offline.lean) |
+| Lemmas 6.3, 6.4, 6.5, 6.6 and 6.7 | `near_start_weight`, `chart_failure_weight`, `chart_failure_drop_at` (ChartFailures.lean); `bend_weight`, `bend_price_drop_at` (Bends.lean); `coverPrice_passage_packets` (Enlargement.lean); `OfflineTour.empty_stretch_weight` (Offline.lean) |
 | Corollary 6.8, Lemma 6.9 | `OfflineTour.exceptional_nets` (Competitive.lean); `enlargement` (Enlargement.lean) |
 | Definitions 7.2 and 7.3, Lemma 7.4 | `nodeChart`, `Oriented`, `Good`, `Mistaken`, `nodeChart_matches`, `birth_chart_order` (Orientation.lean); `nodeChart_agrees_up` (ReadPassage.lean) |
 | Lemma 7.5, Corollary 7.6, Lemmas 7.7 and 7.8 | `good_children_order`, `good_adjacent_pair`, `agree_child_of_agree_parent` (ExitOrder.lean); `LevelTree.up_chart_mono` (LevelTree.lean) |
@@ -198,8 +297,8 @@ The following table is Table 2 of the paper.
 
 ## Differences in presentation
 
-The paper follows the formal proof closely, including all constants. It differs
-in three points of presentation.
+The paper follows the formal proofs closely, including all constants. It differs
+in the following points of presentation.
 
 - **The tour order.** The paper defines the tour order level by level (Section 3.1).
   The formalization represents it by *keys* (Section 10 of the paper): the key of a
@@ -223,6 +322,13 @@ in three points of presentation.
   `partitionPrice` (finite sets of admissible time intervals that contain a chain
   from `0` to `L`, [PartitionPrice.lean](./DeterministicInsertion/PartitionPrice.lean)).
   Both formulations are equivalent to those of the paper.
+- **Extensions.** Lemmas 6.4 and 6.6 are formalized with a general precision `e`, as
+  stated in the paper, and Theorem 6.10 for every closed curve that is 1-Lipschitz and
+  passes through the sites (`TourFrame`). In Section 11, the guide is analyzed with its
+  own tour as the comparison tour, through the Fréchet embedding; the placement of a
+  batch is defined from the current guide (`rebuildBatch`), as in Section 11.2, and
+  Lemma 11.3 shows that this never moves a request. In Section 12, `β^p` is written as
+  `(β^2)^(p/2)` and the sum is taken in `ENNReal`.
 
 ## Terminology
 

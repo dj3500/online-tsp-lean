@@ -2,3 +2,4 @@ module
 
 public import DeterministicInsertion.AdaptiveBinary
 public import DeterministicInsertion.Equivariance
+public import DeterministicInsertion.Extensions

@@ -71,37 +71,36 @@ theorem DefectOn.chart_of_near_passage {γ : ℝ → α} {a b δ r : ℝ} (hd : 
   change abs (dist x y - |f x - f y|) ≤ _
   exact abs_le.mpr ⟨by linarith [h₀.1], by linarith [h₀.2]⟩
 
-structure ChartGap (S : Set α) (p : α) (R : ℝ) where
+structure ChartGap (S : Set α) (p : α) (R e : ℝ) where
   first : LocalPassage S p (512 * R)
-  first_span : 1024 * R - ε * R / 100 ≤ dist (first.path first.left) (first.path first.right)
+  first_span : 1024 * R - e / 100 ≤ dist (first.path first.left) (first.path first.right)
   missed : α
   missed_near : dist p missed ≤ 256 * R
-  away : ∀ t ∈ Icc first.left first.right, (ε * R) / 5 < dist missed (first.path t)
-  second : LocalPassage S missed ((ε * R) / 8)
+  away : ∀ t ∈ Icc first.left first.right, e / 5 < dist missed (first.path t)
+  second : LocalPassage S missed (e / 8)
 
-theorem exists_chartGap {γ : ℝ → α} (hγ : Continuous γ) {L R : ℝ} {p : α} (hR : 0 < R)
+theorem exists_chartGap {γ : ℝ → α} (hγ : Continuous γ) {L R e : ℝ} {p : α} (he₀ : 0 < e) (heR : e ≤ R)
     (hp : p ∈ γ '' Icc 0 L) (hstart : 1024 * R < dist p (γ 0))
-    (hend : 1024 * R < dist p (γ L)) (hd : BallDefectBound γ L p (1024 * R) (ε * R / 100))
-    (hno : ¬ ∃ f, ChartOn f (tourBall γ L p (256 * R)) (ε * R)) :
-    Nonempty (ChartGap (γ '' Icc 0 L) p R) := by
+    (hend : 1024 * R < dist p (γ L)) (hd : BallDefectBound γ L p (1024 * R) (e / 100))
+    (hno : ¬ ∃ f, ChartOn f (tourBall γ L p (256 * R)) e) :
+    Nonempty (ChartGap (γ '' Icc 0 L) p R e) := by
   obtain ⟨m, hm, he⟩ := hp
   have hz : dist p (γ m) = 0 := by rw [he, dist_self]
   obtain ⟨a, b, ha, ham, hmb, hb, hpass⟩ :=
     exists_ballPassage hγ (p := p) (R := 512 * R) hm.1 hm.2
       (by linarith) (by linarith) (by linarith)
   have hdef := hd a b ha hb hpass.ordered fun t ht => (hpass.inside ht).trans (by linarith)
-  have hspan : 1024 * R - ε * R / 100 ≤ dist (γ a) (γ b) := by
+  have hspan : 1024 * R - e / 100 ≤ dist (γ a) (γ b) := by
     have h₀ := hdef le_rfl ham hmb le_rfl
     unfold defect at h₀
     rw [he, dist_comm (γ a) p, hpass.left_eq, hpass.right_eq] at h₀
     linarith
-  have hfold : ε * R = R / 100000000 := by unfold ε; ring
   let P : LocalPassage (γ '' Icc 0 L) p (512 * R) :=
     ⟨γ, a, b, hpass.ordered, hγ.continuousOn,
       fun t ht => ⟨t, ⟨ha.trans ht.1, ht.2.trans hb⟩, rfl⟩,
-      fun _ ht => hpass.inside ht, (show 512 * R ≤ 1024 * R - ε * R / 100 by linarith).trans hspan⟩
+      fun _ ht => hpass.inside ht, (show 512 * R ≤ 1024 * R - e / 100 by linarith).trans hspan⟩
   obtain ⟨q, hq, hfar⟩ :
-      ∃ q ∈ tourBall γ L p (256 * R), ∀ t ∈ Icc a b, ε * R / 5 < dist q (γ t) := by
+      ∃ q ∈ tourBall γ L p (256 * R), ∀ t ∈ Icc a b, e / 5 < dist q (γ t) := by
     by_contra! h
     exact hno ⟨_, (hdef.chart_of_near_passage h).weaken (by linarith)⟩
   obtain ⟨u, hu, hqu⟩ := hq.1
@@ -109,36 +108,37 @@ theorem exists_chartGap {γ : ℝ → α} (hγ : Continuous γ) {L R : ℝ} {p :
     have h := hq.2
     change dist q p ≤ 256 * R at h
     rwa [dist_comm] at h
-  have hqm : ε * R / 8 ≤ dist (γ u) (γ m) := by
+  have hqm : e / 8 ≤ dist (γ u) (γ m) := by
     rw [hqu]
     linarith [hfar m ⟨ham, hmb⟩]
-  obtain ⟨Q⟩ := exists_localPassage γ hγ (div_pos (mul_pos ε_pos hR) (by norm_num)) hu hm hqm
+  obtain ⟨Q⟩ := exists_localPassage γ hγ (div_pos he₀ (by norm_num)) hu hm hqm
   exact ⟨⟨P, hspan, q, hqnear, hfar, hqu ▸ Q⟩⟩
 
-theorem chart_failure_drop {γ : ℝ → α} (hγ : Continuous γ) {L R : ℝ} (hR : 0 < R)
+theorem chart_failure_drop_at {γ : ℝ → α} (hγ : Continuous γ) {L R e : ℝ}
+    (he₀ : 0 < e) (heR : e ≤ R)
     (Z : Finset α) (hsep : (↑Z : Set α).Pairwise fun x y => 4096 * R < dist x y)
     (hZ : ∀ z ∈ Z, z ∈ γ '' Icc 0 L)
     (hstart : ∀ z ∈ Z, 1024 * R < dist z (γ 0))
     (hend : ∀ z ∈ Z, 1024 * R < dist z (γ L))
-    (hd : ∀ z ∈ Z, BallDefectBound γ L z (1024 * R) (ε * R / 100))
-    (hno : ∀ z ∈ Z, ¬ ∃ f, ChartOn f (tourBall γ L z (256 * R)) (ε * R))
-    (hne : (coverCosts (γ '' Icc 0 L) (ε * R / 10000)).Nonempty) :
+    (hd : ∀ z ∈ Z, BallDefectBound γ L z (1024 * R) (e / 100))
+    (hno : ∀ z ∈ Z, ¬ ∃ f, ChartOn f (tourBall γ L z (256 * R)) e)
+    (hne : (coverCosts (γ '' Icc 0 L) (e / 10000)).Nonempty) :
     let F := coverPrice (γ '' Icc 0 L)
-    (ε * R / 10) * Z.card ≤ F (ε * R / 10000) - F (4096 * R) := by
+    (e / 10) * Z.card ≤ F (e / 10000) - F (4096 * R) := by
   classical
   dsimp only
   let G := fun z : Z => Classical.choice
-    (exists_chartGap hγ hR (hZ z z.2) (hstart z z.2) (hend z z.2) (hd z z.2) (hno z z.2))
+    (exists_chartGap hγ he₀ heR (hZ z z.2) (hstart z z.2) (hend z z.2) (hd z z.2) (hno z z.2))
   let root : Z ⊕ Z → Z := Sum.elim id id
   let center : Z ⊕ Z → α := Sum.elim Subtype.val (fun z => (G z).missed)
-  let radius : Z ⊕ Z → ℝ := Sum.elim (fun _ => 512 * R) (fun _ => ε * R / 8)
+  let radius : Z ⊕ Z → ℝ := Sum.elim (fun _ => 512 * R) (fun _ => e / 8)
   let P : ∀ i, LocalPassage (γ '' Icc 0 L) (center i) (radius i)
     | .inl z => (G z).first
     | .inr z => (G z).second
   let I : Finset (Z ⊕ Z) := Finset.univ
-  let s := ε * R / 10000
-  have he : ε * R = R / 100000000 := by unfold ε; ring
-  have hs : 0 ≤ s := (div_pos (mul_pos ε_pos hR) (by norm_num)).le
+  let s := e / 10000
+  have hR : 0 < R := he₀.trans_le heR
+  have hs : 0 ≤ s := (div_pos he₀ (by norm_num)).le
   have hclose (i : Z ⊕ Z) (t : ℝ) (ht : t ∈ Icc (P i).left (P i).right) :
       dist (↑(root i) : α) ((P i).path t) ≤ 512 * R := by
     cases i with
@@ -188,21 +188,36 @@ theorem chart_failure_drop {γ : ℝ → α} (hγ : Continuous γ) {L R : ℝ} (
     (fun i => P i) (r := 512 * R + s) (b := 4096 * R)
     (by positivity) (by dsimp [s]; linarith) (by dsimp [s]; linarith)
     hdis (fun i => ⟨root i, (root i).2, fun t ht => add_le_add (hclose i t ht) (le_refl s)⟩) hne
-  have hspan : (1024 * R - ε * R / 100 + ε * R / 8) * Z.card ≤
+  have hspan : (1024 * R - e / 100 + e / 8) * Z.card ≤
       ∑ i ∈ I.attach, dist ((P i).path (P i).left) ((P i).path (P i).right) := by
     rw [Finset.sum_attach (s := I) (f := fun i => dist ((P i).path (P i).left) ((P i).path (P i).right))]
     change _ ≤ ∑ i : Z ⊕ Z, dist ((P i).path (P i).left) ((P i).path (P i).right)
     rw [Fintype.sum_sum_type, ← Finset.sum_add_distrib]
     calc
-      _ = ∑ _ : Z, (1024 * R - ε * R / 100 + ε * R / 8) := by simp [mul_comm]; ring
+      _ = ∑ _ : Z, (1024 * R - e / 100 + e / 8) := by simp [mul_comm]; ring
       _ ≤ _ := Finset.sum_le_sum fun z _ => add_le_add (G z).first_span (G z).second.span
-  have hsave : ε * R / 10 ≤ 1024 * R - ε * R / 100 + ε * R / 8 - 2 * (512 * R + s) := by
+  have hsave : e / 10 ≤ 1024 * R - e / 100 + e / 8 - 2 * (512 * R + s) := by
     dsimp [s]
     linarith
   have hmul := mul_le_mul_of_nonneg_right hsave (Nat.cast_nonneg (α := ℝ) Z.card)
   change _ ≤ coverPrice (γ '' Icc 0 L) s - coverPrice (γ '' Icc 0 L) (4096 * R)
-  linarith only [hspan, hpay, hmul, sub_mul (1024 * R - ε * R / 100 + ε * R / 8)
+  linarith only [hspan, hpay, hmul, sub_mul (1024 * R - e / 100 + e / 8)
     (2 * (512 * R + s)) (Z.card : ℝ)]
+
+theorem chart_failure_drop {γ : ℝ → α} (hγ : Continuous γ) {L R : ℝ} (hR : 0 < R)
+    (Z : Finset α) (hsep : (↑Z : Set α).Pairwise fun x y => 4096 * R < dist x y)
+    (hZ : ∀ z ∈ Z, z ∈ γ '' Icc 0 L)
+    (hstart : ∀ z ∈ Z, 1024 * R < dist z (γ 0))
+    (hend : ∀ z ∈ Z, 1024 * R < dist z (γ L))
+    (hd : ∀ z ∈ Z, BallDefectBound γ L z (1024 * R) (ε * R / 100))
+    (hno : ∀ z ∈ Z, ¬ ∃ f, ChartOn f (tourBall γ L z (256 * R)) (ε * R))
+    (hne : (coverCosts (γ '' Icc 0 L) (ε * R / 10000)).Nonempty) :
+    (ε * R / 10) * Z.card ≤ coverPrice (γ '' Icc 0 L) (ε * R / 10000) -
+      coverPrice (γ '' Icc 0 L) (4096 * R) := by
+  have hε : ε ≤ 1 := by norm_num [ε]
+  exact chart_failure_drop_at hγ (mul_pos ε_pos hR)
+    ((mul_le_mul_of_nonneg_right hε hR.le).trans_eq (one_mul _))
+    Z hsep hZ hstart hend hd hno hne
 
 theorem near_start_weight {o : α} {L : ℝ} (hL : 0 ≤ L)
     (J : Finset ℤ) (Z : ℤ → Finset α) (hJ : ∀ j ∈ J, scale j ≤ L)

@@ -1,6 +1,10 @@
 {
   "challenge_module": "Challenge",
   "solution_module": "Solution",
-  "theorem_names": ["OnlineTSP.exists_constant_competitive_online_tsp"],
+  "theorem_names": [
+    "OnlineTSP.exists_constant_competitive_online_tsp",
+    "OnlineTSP.exists_competitive_online_array",
+    "OnlineTSP.david_schul_without_doubling"
+  ],
   "permitted_axioms": ["propext", "Quot.sound", "Classical.choice"]
 }

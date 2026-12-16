@@ -4,54 +4,62 @@
 version: "v0.4"
 
 project:
-  name: "A constant-competitive algorithm for online TSP"
+  name: "A constant-competitive algorithm for online metric TSP"
   description: >-
-    In online TSP with arbitrary insertions, points of a metric space (requests) arrive one at a
-    time, and an online algorithm maintains a tour, that is, a cyclic ordering, of all requests
-    received so far. Each new request is inserted between two consecutive points of the current
-    tour, and the relative order of the earlier requests is never changed. This project formalizes
-    the theorem that there is a deterministic online algorithm whose tour, after every arrival and
-    in every metric space, is at most C times as long as a shortest tour through the requests
-    received so far, for an absolute constant C with 0 < C < 5 * 10^24. Insertion algorithms with
-    competitive ratio O(log n) have been known since Rosenkrantz, Stearns, and Lewis (1977), and
-    whether a constant ratio is possible was asked by Azar, Panigrahi, and Vardi (ICALP 2026).
-    The compared theorem OnlineTSP.exists_constant_competitive_online_tsp states that a single
-    function A, which maps the list of requests received so far (in order of arrival) to the
-    current tour and works in every metric space, (1) performs legal insertions, (2) returns a
-    permutation of the requests, (3) depends only on the distances between the requests, in the
-    sense that relabeling the requests by a distance-preserving map relabels the tour in the same
-    way, and (4) is C-competitive against every tour of the same requests. The algorithm maintains
-    a hierarchy of nets (a cover tree with the oldest candidate as the parent), lays the tree out
-    from left to right, and places each new point on the left or right of its parent by comparing
-    its distance to its grandparent with that of its parent. The analysis views a shortest tour as
-    a curve and uses a quantitative principle in the spirit of Jones's analyst's traveling
-    salesman theorem. The development also proves that an implementation with exact rational
-    arithmetic produces the same tours with a polynomial number of bit operations
-    (DeterministicInsertion.deterministic_online_metric_tsp); this is not part of the compared
-    theorem.
+    In online metric TSP, points of a metric space (requests) arrive one at a time, and an online
+    algorithm maintains a tour, that is, a cyclic ordering, of all requests received so far. Each
+    new request is inserted between two consecutive points of the current tour, and the relative
+    order of the earlier requests is never changed. This project formalizes three results.
+    (1) There is a deterministic online algorithm whose tour, after every arrival and in every
+    metric space, is at most C times as long as a shortest tour through the requests received so
+    far, for an absolute constant C with 0 < C < 5 * 10^24 (OnlineTSP.exists_constant_competitive_online_tsp).
+    Insertion algorithms with competitive ratio O(log n) have been known since Rosenkrantz, Stearns,
+    and Lewis (1977), and whether a constant ratio is possible was asked by Azar, Panigrahi, and Vardi
+    (ICALP 2026). (2) In the array model, where every request must be written upon arrival into an
+    empty cell of an array and the occupied cells are visited from left to right, for every delta > 0
+    an array of floor(n^(1+delta)) cells suffices for a constant competitive ratio
+    (OnlineTSP.exists_competitive_online_array). (3) A conjecture of David and Schul: for A >= 1 and
+    p > 2, in every connected metric space the sum over balls B(z, A 2^-i), z in a 2^-i-separated set
+    X_i, of beta_infinity(B)^p times the radius is at most C(A,p) times the one-dimensional Hausdorff
+    measure of the space, without the doubling assumption of their Theorem A
+    (OnlineTSP.david_schul_without_doubling). The algorithm of (1) maintains a hierarchy of nets (a
+    cover tree with the oldest candidate as the parent), lays the tree out from left to right, and
+    places each new point on the left or right of its parent by comparing its distance to its
+    grandparent with that of its parent; the algorithm of (2) uses it as a guide. The analysis views
+    a shortest tour as a curve and uses a quantitative principle in the spirit of Jones's analyst's
+    traveling salesman theorem, at every precision. The development also proves that implementations
+    of both algorithms with exact rational arithmetic produce the same outputs with a polynomial
+    number of bit operations; this is not part of the compared theorems.
   authors: ["Jakub Tarnawski"]
   responsible_maintainers: ["Jakub Tarnawski"]
   license: "Apache-2.0"
 
 sources:
-  - title: "A Constant-Competitive Algorithm for Online TSP"
+  - title: "A Constant-Competitive Algorithm for Online Metric TSP"
     authors: ["Jakub Tarnawski"]
     type: "article"
-    location: "Theorem 1.1 (main theorem); Appendix A describes the formalization"
+    location: "Theorems 1.1, 1.2, and 1.4; Appendix A describes the formalization"
     relationship: "formalizes"
     note: >-
-      The paper presents the proof of this formalization, with the same constants. The
-      formalization was produced from an earlier unpublished manuscript by the same author, and the
-      paper was then written by tracing the formal proof (see the AI disclosure in the paper and the
-      automation section below). The paper is being posted to Hexagon; its identifier will be added
-      once available.
+      The paper presents the proofs of this formalization, with the same constants. The main
+      formalization was produced from an earlier unpublished manuscript by the same author, and
+      the extensions (Theorems 1.2 and 1.4) from an unpublished writeup; the paper was then written
+      by tracing the formal proofs (see the AI disclosure in the paper and the automation section
+      below). The paper is being posted to Hexagon; its identifier will be added once available.
     author_endorsement: "participated"
   - title: "Online Metric TSP: Beyond the sqrt(n) Barrier"
     authors: ["Yossi Azar", "Debmalya Panigrahi", "Or Vardi"]
     id: "https://doi.org/10.4230/LIPIcs.ICALP.2026.18"
     type: "article"
     relationship: "background"
-    note: "Raises the question of whether online TSP with arbitrary insertions admits a constant competitive ratio."
+    note: "Raises the question of whether online metric TSP with arbitrary insertions admits a constant competitive ratio, and suggests that n^(1+epsilon) cells might suffice in the array model."
+    author_endorsement: "not-contacted"
+  - title: "A sharp necessary condition for rectifiable curves in metric spaces"
+    authors: ["Guy C. David", "Raanan Schul"]
+    id: "https://doi.org/10.4171/RMI/1216"
+    type: "article"
+    relationship: "background"
+    note: "Theorem A proves the bound of OnlineTSP.david_schul_without_doubling for doubling connected metric spaces; Remark 1.6 conjectures that the doubling assumption is not needed."
     author_endorsement: "not-contacted"
   - title: "An Analysis of Several Heuristics for the Traveling Salesman Problem"
     authors: ["Daniel J. Rosenkrantz", "Richard E. Stearns", "Philip M. Lewis II"]
@@ -65,15 +73,18 @@ related_formalizations: []
 
 classification:
   arxiv: ["cs.DS", "math.MG"]
-  msc2020: ["68W27", "68W25", "90C27"]
+  msc2020: ["68W27", "68W25", "90C27", "28A75"]
 
 status:
   scope: >-
-    Complete formalization of the main theorem of the paper, including repeated requests, with the
-    same constants as the paper. The compared theorem covers the online model and the competitive
-    ratio; the polynomial bound on the bit operations of an exact implementation is proved in the
-    development (DeterministicInsertion.deterministic_online_metric_tsp) but is not part of the
-    compared theorem.
+    Complete formalization of Theorems 1.1, 1.2, and 1.4 of the paper, including repeated requests,
+    with the same constants as the paper. The compared theorems cover the online models, the space
+    bound of the array model, and the competitive ratios, and the uniform constant of the David-Schul
+    estimate. The polynomial bounds on the bit operations of exact implementations are proved in the
+    development (DeterministicInsertion.deterministic_online_metric_tsp and
+    DeterministicInsertion.Extension.polynomial_array_online_tsp) but are not part of the compared
+    theorems. The lower bounds of the paper (Section 13) and its Steiner tree corollary are not
+    formalized.
   sorry_count: 0
   sorry_in_definitions: 0
   axioms: ["propext", "Classical.choice", "Quot.sound"]
@@ -84,8 +95,25 @@ status:
     axioms: ["propext", "Classical.choice", "Quot.sound"]
     comparator_config: "comparator.json"
     literature_dependencies: []
+  - declaration: "OnlineTSP.exists_competitive_online_array"
+    file: "Solution.lean"
+    sorry_count: 0
+    axioms: ["propext", "Classical.choice", "Quot.sound"]
+    comparator_config: "comparator.json"
+    literature_dependencies: []
+  - declaration: "OnlineTSP.david_schul_without_doubling"
+    file: "Solution.lean"
+    sorry_count: 0
+    axioms: ["propext", "Classical.choice", "Quot.sound"]
+    comparator_config: "comparator.json"
+    literature_dependencies: []
   - declaration: "DeterministicInsertion.deterministic_online_metric_tsp"
     file: "DeterministicInsertion/AdaptiveBinary.lean"
+    sorry_count: 0
+    axioms: ["propext", "Classical.choice", "Quot.sound"]
+    literature_dependencies: []
+  - declaration: "DeterministicInsertion.Extension.polynomial_array_online_tsp"
+    file: "DeterministicInsertion/Extensions/ArrayResult.lean"
     sorry_count: 0
     axioms: ["propext", "Classical.choice", "Quot.sound"]
     literature_dependencies: []
@@ -99,20 +127,24 @@ automation:
         Mathematical research phase, before the formalization: found an initial
         O(log log n)-competitive algorithm, building on ideas developed earlier by the harness, and
         then, in interactive research with the human author, the simplified constant-competitive
-        algorithm with an informal proof (an 11-page manuscript).
+        algorithm with an informal proof (an 11-page manuscript). Later, while reviewing a draft of
+        the paper, proposed the two extensions (Theorems 1.2 and 1.4) and wrote informal proofs of
+        them.
     - method: "agent"
       models: ["GPT 6.2 Sol"]
       framework: "GitHub Copilot"
       prompting_notes: >-
         Wrote the Lean formalization (the DeterministicInsertion library) from the informal
-        manuscript.
+        manuscript, and later the formalization of the extensions (DeterministicInsertion/Extensions)
+        from their informal proofs.
     - method: "agent"
       models: ["Claude Opus 5.5"]
       framework: "GitHub Copilot"
       prompting_notes: >-
-        Traced the formal proof and wrote the paper from it. For this registry submission, added the
-        module DeterministicInsertion/Equivariance.lean (the algorithm only uses distances), the
-        Challenge/Solution pair, the Comparator configuration, and this metadata file.
+        Traced the formal proofs and wrote the paper from them. For this registry submission, added
+        the module DeterministicInsertion/Equivariance.lean (the algorithm only uses distances), the
+        Challenge/Solution pair with the three compared theorems (with subagents), the Comparator
+        configuration, and this metadata file.
   notes: >-
     The human author directed the research and the writing; the Lean code was written by AI agents
     and checked by the Lean kernel and by Comparator.
@@ -126,16 +158,25 @@ fidelity:
     compared theorem, an online algorithm is modeled as a function from request lists to tours
     that performs legal insertions and commutes with distance-preserving relabelings of the
     requests; the running-time statement of Theorem 1.1 is proved separately and not compared.
+    For Theorem 1.2, the array algorithm is modeled as a function from the horizon n and the
+    request list to the array contents (a list of cell-request pairs), and the space, legality, and
+    relabeling properties are stated explicitly; cells are numbered from 0. For Theorem 1.4,
+    connectedness is stated as preconnectedness (which also allows the empty space), the space
+    carries its Borel sigma-algebra, beta_infinity^p is written as (beta_infinity^2)^(p/2), the sum
+    is taken in [0, infinity], and the families X_i need not be nested nets; with nested nets and
+    the weight diam(B) <= 2 * radius this gives Theorem A of David and Schul without doubling.
 
 review:
   status: "agent-reviewed"
-  reviewers: ["A separate AI review agent, run through GitHub Copilot"]
+  reviewers: ["Separate AI review agents, run through GitHub Copilot"]
   notes: >-
-    The proof is machine-checked by the Lean kernel and by Lean's comparator. Challenge.lean was
-    written by Claude Opus 5.5 and then reviewed against the paper (Section 1.1 and Theorem 1.1) by
-    a separate AI review agent, which found it faithful within the disclosed scope (the running-time
-    statement is not part of it). The human author read the natural-language documentation of
-    Challenge.lean but did not check the Lean statement itself.
+    The proofs are machine-checked by the Lean kernel and by Lean's comparator. Challenge.lean was
+    written by Claude Opus 5.5 (the first theorem) and by a subagent of Claude Opus 5.5 (the array
+    and David-Schul theorems), and then reviewed against the paper (Sections 1.1 and 1.3, Theorems
+    1.1, 1.2, and 1.4) by separate AI review agents, which found all three statements faithful
+    within the disclosed scope (the running-time statements are not part of them). The human author
+    read the natural-language documentation of the first statement but did not check the Lean
+    statements themselves.
 
 alignment:
   namespace: "OnlineTSP"
@@ -145,6 +186,16 @@ alignment:
       module: "Challenge"
       status: "proved"
       note: "Proved in Solution.lean from DeterministicInsertion.onlineTour_legal, onlineTour_perm, onlineTour_map, and onlineTour_competitive."
+    - source: "Theorem 1.2 (array model with floor(n^(1+delta)) cells)"
+      lean: "OnlineTSP.exists_competitive_online_array"
+      module: "Challenge"
+      status: "proved"
+      note: "Proved in Solution.lean from DeterministicInsertion.Extension.polynomial_array_online_tsp, with the algorithm Extension.arrayLayout q for 3/q <= delta."
+    - source: "Theorem 1.4 (David-Schul estimate without doubling)"
+      lean: "OnlineTSP.david_schul_without_doubling"
+      module: "Challenge"
+      status: "proved"
+      note: "Proved in Solution.lean from DeterministicInsertion.Extension.david_schul_explicit; the constant depends only on A and p."
     - source: "Theorem 1.1 (polynomial running time) and Section 10"
       lean: "DeterministicInsertion.deterministic_online_metric_tsp"
       module: "DeterministicInsertion.AdaptiveBinary"
@@ -154,6 +205,11 @@ alignment:
       lean: "DeterministicInsertion.Runs.competitive"
       module: "DeterministicInsertion.Result"
       status: "proved"
-      note: "Table 2 in Appendix A of the paper and the README list the correspondence for all main steps."
+      note: "Tables 2 and 3 in Appendix A of the paper and the README list the correspondence for all main steps."
+    - source: "Theorem 1.2 (polynomial running time of the array algorithm) and Section 11.4"
+      lean: "DeterministicInsertion.Extension.polynomial_array_online_tsp"
+      module: "DeterministicInsertion.Extensions.ArrayResult"
+      status: "proved"
+      note: "Includes the exact rational implementation (binaryArray) and the bit-operation bound (arrayPrefixWork_polynomial); not part of the compared theorems."
 
 acknowledgements: "Built on Mathlib."

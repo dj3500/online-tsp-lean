@@ -15,24 +15,24 @@ namespace DeterministicInsertion
 variable {α : Type*} [PseudoMetricSpace α]
 
 private structure BendPacket {E : Finset (ℝ × ℝ)} {L : ℝ} (M : TimeMesh E L)
-    (γ : ℝ → α) (R : ℝ) (z : α) where
+    (γ : ℝ → α) (R e : ℝ) (z : α) where
   l : ℕ
   r : ℕ
   lt : l < r
   top : r ≤ M.n
-  close : ∀ t ∈ Icc (M.time l) (M.time r), dist z (γ t) ≤ 1024 * R + ε * R / 10000
-  saving : ε * R / 200 ≤
+  close : ∀ t ∈ Icc (M.time l) (M.time r), dist z (γ t) ≤ 1024 * R + e / 10000
+  saving : e / 200 ≤
     (∑ k ∈ Finset.Ico l r, dist (γ (M.time k)) (γ (M.time (k + 1)))) -
       dist (γ (M.time l)) (γ (M.time r))
 
-private theorem exists_bendPacket {γ : ℝ → α} {R L : ℝ} {z : α} (hR : 0 < R)
+private theorem exists_bendPacket {γ : ℝ → α} {R L e : ℝ} {z : α} (he : 0 < e)
     (hend : 1024 * R < dist z (γ L))
-    (hb : ¬ BallDefectBound γ L z (1024 * R) (ε * R / 100))
-    {E : Finset (ℝ × ℝ)} (M : TimeMesh E L) (hE : ∀ e ∈ E, LegalInterval γ (ε * R / 10000) e) :
-    Nonempty (BendPacket M γ R z) := by
+    (hb : ¬ BallDefectBound γ L z (1024 * R) (e / 100))
+    {E : Finset (ℝ × ℝ)} (M : TimeMesh E L) (hE : ∀ t ∈ E, LegalInterval γ (e / 10000) t) :
+    Nonempty (BendPacket M γ R e z) := by
   obtain ⟨a, p, x, ha, hap, hpx, hx, hball, hdef⟩ :
       ∃ a p x, 0 ≤ a ∧ a ≤ p ∧ p ≤ x ∧ x ≤ L ∧
-        (∀ t ∈ Icc a x, dist z (γ t) ≤ 1024 * R) ∧ ε * R / 100 < defect (γ a) (γ p) (γ x) := by
+        (∀ t ∈ Icc a x, dist z (γ t) ≤ 1024 * R) ∧ e / 100 < defect (γ a) (γ p) (γ x) := by
     by_contra! h
     exact hb (fun l r hl hr _ hball a p x ha hap hpx hx =>
       h a p x (hl.trans ha) hap hpx (hx.trans hr)
@@ -51,7 +51,7 @@ private theorem exists_bendPacket {γ : ℝ → α} {R L : ℝ} {z : α} (hR : 0
     have ht := M.time_le hlt h hj.le
     exact (not_lt_of_ge (ht.trans hpj.1)) (hpx.trans_lt hxk.2)
   have hround {t : ℝ} {u : ℕ} (hu : u < M.n) (ht : t ∈ Ico (M.time u) (M.time (u + 1))) :
-      dist (γ t) (γ (M.time u)) ≤ ε * R / 10000 :=
+      dist (γ t) (γ (M.time u)) ≤ e / 10000 :=
     (hE _ (M.mem u hu)).2 t ⟨ht.1, ht.2.le⟩ _ ⟨le_rfl, ht.1.trans ht.2.le⟩
   refine ⟨⟨i, k + 1, by omega, hk, ?_, ?_⟩⟩
   · intro t ht
@@ -59,7 +59,7 @@ private theorem exists_bendPacket {γ : ℝ → α} {R L : ℝ} {z : α} (hR : 0
     · have hnear := (hE _ (M.mem i hi)).2 a ⟨hai.1, hai.2.le⟩ t ⟨ht.1, hta.trans hai.2.le⟩
       linarith [dist_triangle z (γ a) (γ t), hball a ⟨le_rfl, hap.trans hpx⟩]
     · by_cases htx : t ≤ x
-      · linarith [hball t ⟨le_of_not_ge hta, htx⟩, mul_pos ε_pos hR]
+      · linarith [hball t ⟨le_of_not_ge hta, htx⟩]
       · have hnear := (hE _ (M.mem k hk)).2 x ⟨hxk.1, hxk.2.le⟩ t
           ⟨hxk.1.trans (le_of_not_ge htx), ht.2⟩
         linarith [dist_triangle z (γ x) (γ t), hball x ⟨hap.trans hpx, le_rfl⟩]
@@ -76,24 +76,24 @@ private theorem exists_bendPacket {γ : ℝ → α} {R L : ℝ} {z : α} (hR : 0
     change _ ≤ ∑ u ∈ Finset.Ico k (k + 1), c u at hs₂
     unfold defect at hdef hpert
     linarith [hround hi hai, hround hj hpj, hround hk hxk,
-      dist_triangle (γ (M.time i)) (γ (M.time k)) (γ (M.time (k + 1))), mul_pos ε_pos hR]
+      dist_triangle (γ (M.time i)) (γ (M.time k)) (γ (M.time (k + 1)))]
 
-theorem bend_price_drop {γ : ℝ → α} {L R : ℝ} (hR : 0 < R)
+theorem bend_price_drop_at {γ : ℝ → α} {L R e : ℝ} (he : 0 < e) (heR : e ≤ R)
     (Z : Finset α) (hsep : (↑Z : Set α).Pairwise fun x y => 4096 * R < dist x y)
     (hend : ∀ z ∈ Z, 1024 * R < dist z (γ L))
-    (hbad : ∀ z ∈ Z, ¬ BallDefectBound γ L z (1024 * R) (ε * R / 100))
-    (hne : (partitionCosts γ L (ε * R / 10000)).Nonempty) :
-    (ε * R / 200) * Z.card ≤
-      partitionPrice γ L (ε * R / 10000) - partitionPrice γ L (4096 * R) := by
+    (hbad : ∀ z ∈ Z, ¬ BallDefectBound γ L z (1024 * R) (e / 100))
+    (hne : (partitionCosts γ L (e / 10000)).Nonempty) :
+    (e / 200) * Z.card ≤
+      partitionPrice γ L (e / 10000) - partitionPrice γ L (4096 * R) := by
   classical
-  have herr : ε * R = R / 100000000 := by unfold ε; ring
-  have hdrop : partitionPrice γ L (4096 * R) + (ε * R / 200) * Z.card ≤
-      partitionPrice γ L (ε * R / 10000) := by
+  have hR : 0 < R := he.trans_le heR
+  have hdrop : partitionPrice γ L (4096 * R) + (e / 200) * Z.card ≤
+      partitionPrice γ L (e / 10000) := by
     refine le_csInf hne ?_
     rintro w ⟨E, hE, rfl⟩
     obtain ⟨M⟩ := exists_timeMesh hE.2
     let P := fun z : Z => Classical.choice
-      (exists_bendPacket hR (hend z z.2) (hbad z z.2) M hE.1)
+      (exists_bendPacket he (hend z z.2) (hbad z z.2) M hE.1)
     have hdis : (↑Z.attach : Set Z).PairwiseDisjoint (fun z => Finset.Ico (P z).l (P z).r) := by
       intro z _ w _ hne
       refine Finset.disjoint_left.mpr ?_
@@ -115,14 +115,25 @@ theorem bend_price_drop {γ : ℝ → α} {L R : ℝ} (hR : 0 < R)
       have ht := dist_triangle (γ a) (↑z : α) (γ b)
       rw [dist_comm (γ a) (↑z : α)] at ht
       linarith [(P z).close a ha, (P z).close b hb]
-    have hp := M.merge_intervals hE.1 (by linarith : ε * R / 10000 ≤ 4096 * R) Z.attach
+    have hp := M.merge_intervals hE.1 (by linarith : e / 10000 ≤ 4096 * R) Z.attach
       (fun z => (P z).l) (fun z => (P z).r) (fun z _ => ⟨(P z).lt, (P z).top⟩) hdis
       (fun z _ => hlegal z)
-    have hsum : (ε * R / 200) * Z.card ≤ _ := calc
-      _ = ∑ _ ∈ Z.attach, ε * R / 200 := by simp [mul_comm]
+    have hsum : (e / 200) * Z.card ≤ _ := calc
+      _ = ∑ _ ∈ Z.attach, e / 200 := by simp [mul_comm]
       _ ≤ _ := sum_le_sum fun z _ => (P z).saving
     linarith
   linarith
+
+theorem bend_price_drop {γ : ℝ → α} {L R : ℝ} (hR : 0 < R)
+    (Z : Finset α) (hsep : (↑Z : Set α).Pairwise fun x y => 4096 * R < dist x y)
+    (hend : ∀ z ∈ Z, 1024 * R < dist z (γ L))
+    (hbad : ∀ z ∈ Z, ¬ BallDefectBound γ L z (1024 * R) (ε * R / 100))
+    (hne : (partitionCosts γ L (ε * R / 10000)).Nonempty) :
+    (ε * R / 200) * Z.card ≤
+      partitionPrice γ L (ε * R / 10000) - partitionPrice γ L (4096 * R) := by
+  have hε : ε ≤ 1 := by norm_num [ε]
+  exact bend_price_drop_at (mul_pos ε_pos hR)
+    ((mul_le_mul_of_nonneg_right hε hR.le).trans_eq (one_mul _)) Z hsep hend hbad hne
 
 theorem bend_weight {γ : ℝ → α} {L : ℝ} (hL : 0 ≤ L)
     (hγ : ∀ a ∈ Icc (0 : ℝ) L, ∀ b ∈ Icc (0 : ℝ) L, dist (γ a) (γ b) ≤ |a - b|)
