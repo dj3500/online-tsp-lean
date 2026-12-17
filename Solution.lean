@@ -1,6 +1,7 @@
 module
 
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
+public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Mathlib.MeasureTheory.Measure.Hausdorff
 public import Mathlib.Topology.MetricSpace.Basic
 public import DeterministicInsertion
@@ -8,7 +9,7 @@ public import DeterministicInsertion
 /-!
 # Proofs of the theorems stated in `Challenge`
 
-This file proves the three theorems stated in `Challenge`, from the paper
+This file proves the theorems stated in `Challenge`, from the paper
 
 > Jakub Tarnawski. *A Constant-Competitive Algorithm for Online Metric TSP.*
 
@@ -32,8 +33,19 @@ them with the corresponding definitions of the development.
   `DeterministicInsertion.Extension.davidSchulConstant a p`, for a natural number `a` with
   `A ≤ (3 / 2) ^ a` chosen from `A` alone, and the bound is
   `DeterministicInsertion.Extension.david_schul_explicit`. Since this constant is chosen before
-  the space and the families, the statement is uniform, unlike the development's
-  `david_schul_without_doubling`, which chooses its constant after them.
+  the space and the families, the statement is uniform, as is
+  `DeterministicInsertion.Extension.david_schul_without_doubling` in the development.
+* `randomized_lower_bound` and `no_randomized_competitive_below_two`: these are
+  `DeterministicInsertion.LowerBound.randomized_lower_bound` and
+  `DeterministicInsertion.LowerBound.no_randomized_competitive_below_two`, which state the
+  properties 1–3 of every deterministic algorithm `A ω` as
+  `DeterministicInsertion.LowerBound.IsOnlineAlgorithm (A ω)` and measure tours with
+  `DeterministicInsertion.listCycleLength`. The metric space of `randomized_lower_bound` is
+  `DeterministicInsertion.LowerBound.Point m ρ`, for a permutation `ρ` of `Fin m` describing a
+  Hamiltonian cycle `H_ρ` on `m` vertices: its points are the vertices and the midpoints of the
+  edges of `H_ρ`. The input is `DeterministicInsertion.LowerBound.input ρ` (the vertices, then
+  the midpoints), and the shortest tour is `DeterministicInsertion.LowerBound.cycleTour ρ`, along
+  `H_ρ`.
 
 The algorithms of the development take decidable equality on the metric space as an instance
 argument; here it is supplied by `Classical.decEq`.
@@ -43,7 +55,7 @@ argument; here it is supplied by `Classical.decEq`.
 
 namespace OnlineTSP
 
-universe u
+universe u v
 
 /-- The length of the path that starts at `a` and then visits the points of `l` in order, that
 is, the sum of the distances between consecutive points. -/
@@ -185,5 +197,53 @@ theorem david_schul_without_doubling {A p : ℝ} (hA : 1 ≤ A) (hp : 2 < p) :
   intro Y _ _ _ hY X hsep
   simpa only [betaSquared_eq_extension, DeterministicInsertion.Extension.ballRadius] using
     DeterministicInsertion.Extension.david_schul_explicit hY hA hp X hsep a ha
+
+open MeasureTheory in
+theorem randomized_lower_bound {m : ℕ} (hm : 4 ≤ m)
+    {Ω : Type v} [MeasurableSpace Ω] (μ : Measure Ω) [IsProbabilityMeasure μ]
+    (A : Ω → ∀ {β : Type u} [MetricSpace β], List β → List β)
+    (legal : ∀ (ω : Ω) {β : Type u} [MetricSpace β] (xs : List β) (x : β),
+      ∃ l r, A ω xs = l ++ r ∧ A ω (xs ++ [x]) = l ++ x :: r)
+    (perm : ∀ (ω : Ω) {β : Type u} [MetricSpace β] (xs : List β), (A ω xs).Perm xs)
+    (only_distances : ∀ (ω : Ω) {β γ : Type u} [MetricSpace β] [MetricSpace γ] (f : β → γ)
+      (xs : List β), (∀ a ∈ xs, ∀ b ∈ xs, dist (f a) (f b) = dist a b) →
+        A ω (xs.map f) = (A ω xs).map f)
+    (measurable : ∀ {β : Type u} [MetricSpace β] (xs : List β),
+      Measurable fun ω => tourLength (A ω xs)) :
+    ∃ (β : Type u) (_ : MetricSpace β) (xs t : List β), xs.length = 2 * m ∧ xs.Nodup ∧
+      (∀ a ∈ xs, ∀ b ∈ xs, a ≠ b → dist a b ∈ ({1 / 2, 1, 3 / 2, 2} : Set ℝ)) ∧
+      t.Perm xs ∧ tourLength t = m ∧
+      (∀ t' : List β, t'.Perm xs → tourLength t ≤ tourLength t') ∧
+      (2 - 3 / Real.sqrt m - 4 / m) * tourLength t ≤ ∫ ω, tourLength (A ω xs) ∂μ := by
+  obtain ⟨β, _, xs, t, hlen, hnodup, hdist, ht, htour, hopt, hE⟩ :=
+    DeterministicInsertion.LowerBound.randomized_lower_bound hm μ A
+      (fun ω => ⟨legal ω, perm ω, only_distances ω⟩)
+      (fun xs => by simpa only [tourLength_eq_listCycleLength] using measurable xs)
+  refine ⟨β, inferInstance, xs, t, hlen, hnodup, hdist, ht, ?_, ?_, ?_⟩
+  · rw [tourLength_eq_listCycleLength, htour]
+  · intro t' ht'
+    rw [tourLength_eq_listCycleLength, tourLength_eq_listCycleLength]
+    exact hopt t' ht'
+  · simpa only [tourLength_eq_listCycleLength] using hE
+
+open MeasureTheory in
+theorem no_randomized_competitive_below_two {C : ℝ} (hC : C < 2)
+    {Ω : Type v} [MeasurableSpace Ω] (μ : Measure Ω) [IsProbabilityMeasure μ]
+    (A : Ω → ∀ {β : Type u} [MetricSpace β], List β → List β)
+    (legal : ∀ (ω : Ω) {β : Type u} [MetricSpace β] (xs : List β) (x : β),
+      ∃ l r, A ω xs = l ++ r ∧ A ω (xs ++ [x]) = l ++ x :: r)
+    (perm : ∀ (ω : Ω) {β : Type u} [MetricSpace β] (xs : List β), (A ω xs).Perm xs)
+    (only_distances : ∀ (ω : Ω) {β γ : Type u} [MetricSpace β] [MetricSpace γ] (f : β → γ)
+      (xs : List β), (∀ a ∈ xs, ∀ b ∈ xs, dist (f a) (f b) = dist a b) →
+        A ω (xs.map f) = (A ω xs).map f)
+    (measurable : ∀ {β : Type u} [MetricSpace β] (xs : List β),
+      Measurable fun ω => tourLength (A ω xs)) :
+    ∃ (β : Type u) (_ : MetricSpace β) (xs t : List β), t.Perm xs ∧
+      C * tourLength t < ∫ ω, tourLength (A ω xs) ∂μ := by
+  obtain ⟨β, _, xs, t, ht, hE⟩ :=
+    DeterministicInsertion.LowerBound.no_randomized_competitive_below_two hC μ A
+      (fun ω => ⟨legal ω, perm ω, only_distances ω⟩)
+      (fun xs => by simpa only [tourLength_eq_listCycleLength] using measurable xs)
+  exact ⟨β, inferInstance, xs, t, ht, by simpa only [tourLength_eq_listCycleLength] using hE⟩
 
 end OnlineTSP

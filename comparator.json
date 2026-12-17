@@ -4,7 +4,9 @@
   "theorem_names": [
     "OnlineTSP.exists_constant_competitive_online_tsp",
     "OnlineTSP.exists_competitive_online_array",
-    "OnlineTSP.david_schul_without_doubling"
+    "OnlineTSP.david_schul_without_doubling",
+    "OnlineTSP.randomized_lower_bound",
+    "OnlineTSP.no_randomized_competitive_below_two"
   ],
   "permitted_axioms": ["propext", "Quot.sound", "Classical.choice"]
 }

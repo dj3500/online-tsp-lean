@@ -409,22 +409,32 @@ theorem david_schul_explicit (hY : IsPreconnected (univ : Set Y))
     ENNReal.ofReal_sum_of_nonneg (fun _ _ => hc _), Finset.sum_map] at h
   exact h
 
-/-- Theorem E3.1. The sum is over independently indexed balls; the families `X i`
-need only satisfy dyadic separation, not a nesting, density or doubling condition. -/
-theorem david_schul_without_doubling (hY : IsPreconnected (univ : Set Y))
-    {A p : ℝ} (hA : 1 ≤ A) (hp : 2 < p) (X : ℤ → Set Y)
-    (hsep : ∀ i, (X i).Pairwise fun z w => (2 : ℝ) ^ (-i) ≤ dist z w) :
+end Hausdorff
+
+universe u
+
+/-- **Theorem 1.4 of the paper: the David–Schul estimate without doubling.** For all `A ≥ 1` and
+`p > 2` there is a constant `C > 0`, depending only on `A` and `p`, such that for every connected
+metric space `Y` and all families `X i` of points with dyadic separation the sum of
+`β∞(B(z, A 2^(-i))) ^ p * A 2^(-i)` over all `i` and `z ∈ X i` is at most `C` times the
+one-dimensional Hausdorff measure of `Y`. The constant is `davidSchulConstant a p`, for the
+natural number `a` determined by `A` (`david_schul_explicit`). The sum is over independently
+indexed balls; the families `X i` need only satisfy dyadic separation, not a nesting, density or
+doubling condition. -/
+theorem david_schul_without_doubling {A p : ℝ} (hA : 1 ≤ A) (hp : 2 < p) :
     ∃ C : ℝ, 0 < C ∧
-      (∑' q : {q : ℤ × Y // q.2 ∈ X q.1},
-        ENNReal.ofReal (betaSquared q.1.2 (ballRadius A q.1.1) ^ (p / 2) * ballRadius A q.1.1)) ≤
-        ENNReal.ofReal C * μH[1] (univ : Set Y) := by
+      ∀ {Y : Type u} [MetricSpace Y] [MeasurableSpace Y] [BorelSpace Y],
+        IsPreconnected (univ : Set Y) →
+        ∀ X : ℤ → Set Y, (∀ i, (X i).Pairwise fun z w => (2 : ℝ) ^ (-i) ≤ dist z w) →
+          (∑' q : {q : ℤ × Y // q.2 ∈ X q.1},
+            ENNReal.ofReal (betaSquared q.1.2 (ballRadius A q.1.1) ^ (p / 2) *
+              ballRadius A q.1.1)) ≤
+            ENNReal.ofReal C * μH[1] (univ : Set Y) := by
   have hA₀ := zero_lt_one.trans_le hA
-  let j := roundUp A hA₀
-  let a := j.toNat
+  let a := (roundUp A hA₀).toNat
   have ha : A ≤ scale a := (roundUp_spec A hA₀).2.trans
     (scale_strictMono.monotone (by dsimp [a]; rw [Int.ofNat_toNat]; exact le_max_left _ _))
-  exact ⟨davidSchulConstant a p, davidSchulConstant_pos a hp, david_schul_explicit hY hA hp X hsep a ha⟩
-
-end Hausdorff
+  exact ⟨davidSchulConstant a p, davidSchulConstant_pos a hp,
+    fun hY X hsep => david_schul_explicit hY hA hp X hsep a ha⟩
 
 end DeterministicInsertion.Extension

@@ -1,13 +1,14 @@
 module
 
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
+public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Mathlib.MeasureTheory.Measure.Hausdorff
 public import Mathlib.Topology.MetricSpace.Basic
 
 /-!
 # A constant-competitive algorithm for online metric TSP
 
-This file states three theorems of the paper
+This file states the theorems of the paper
 
 > Jakub Tarnawski. *A Constant-Competitive Algorithm for Online Metric TSP.*
 
@@ -24,6 +25,9 @@ using only Mathlib and the short definitions below. They are proved in `Solution
 * `david_schul_without_doubling`: the necessary condition of David and Schul for rectifiability,
   which bounds a sum of `β`-numbers by the one-dimensional Hausdorff measure, holds in every
   connected metric space, without their doubling assumption, as they conjectured.
+* `randomized_lower_bound` and `no_randomized_competitive_below_two`: no online algorithm for
+  online metric TSP with arbitrary insertions, not even a randomized one, is better than
+  `2`-competitive.
 
 ## Online metric TSP with arbitrary insertions
 
@@ -143,13 +147,35 @@ David and Schul proved this estimate under the assumption that the space is doub
 Theorem A) and conjectured that this assumption can be removed (their Remark 1.6): G. C. David
 and R. Schul, *A sharp necessary condition for rectifiable curves in metric spaces*, Rev. Mat.
 Iberoam. 37 (2021).
+
+## Randomized algorithms and the lower bound
+
+A *randomized online algorithm* is a probability distribution over deterministic online
+algorithms. We model it by a probability space `Ω` with a probability measure `μ` and, for every
+outcome `ω`, a deterministic online algorithm `A ω` as in the main theorem: a function from the
+list of requests received so far to the current tour, defined uniformly for all metric spaces,
+with the properties 1–3 of the main theorem (legal insertions, every request visited, only
+distances used). The input is fixed in advance, without knowledge of the outcome `ω`; this is
+the *oblivious adversary* of online algorithms. The cost of the algorithm on an input `xs` is the
+expected length `∫ ω, tourLength (A ω xs) ∂μ` of its tour. So that this expectation is defined,
+the length of the tour is required to be a measurable function of `ω`, for every input. A
+deterministic algorithm is the special case of a probability space with a single point.
+
+The theorem `randomized_lower_bound` states that for every natural number `m ≥ 4` and every
+randomized online algorithm there are a metric space, an input `xs` of `2 * m` distinct requests
+in it, with all distances between them in `{1/2, 1, 3/2, 2}`, and a shortest tour `t`
+through these requests, of length `m`, such that the expected length of the tour of the
+algorithm on `xs` is at least `2 - 3 / √m - 4 / m` times the length of `t`. The theorem
+`no_randomized_competitive_below_two` deduces that for every `C < 2` no randomized online
+algorithm is `C`-competitive: for some input `xs` and some tour `t` through its requests, the
+expected length of the tour of the algorithm on `xs` exceeds `C` times the length of `t`.
 -/
 
 @[expose] public section
 
 namespace OnlineTSP
 
-universe u
+universe u v
 
 /-- The length of the path that starts at `a` and then visits the points of `l` in order, that
 is, the sum of the distances between consecutive points. -/
@@ -247,6 +273,54 @@ theorem david_schul_without_doubling {A p : ℝ} (hA : 1 ≤ A) (hp : 2 < p) :
             ENNReal.ofReal (betaSquared q.1.2 (A * (2 : ℝ) ^ (-q.1.1)) ^ (p / 2) *
               (A * (2 : ℝ) ^ (-q.1.1)))) ≤
             ENNReal.ofReal C * μH[1] (Set.univ : Set Y) := by
+  sorry
+
+open MeasureTheory in
+/-- **A lower bound for randomized algorithms.** Let `m ≥ 4`, and let `A` be a randomized online
+algorithm: for every outcome `ω` of the probability space `(Ω, μ)`, `A ω` is a deterministic
+online algorithm with the properties 1–3 of `exists_constant_competitive_online_tsp`, and the
+length of its tour on every input is a measurable function of `ω`. Then there are a metric space,
+an input `xs` of `2 * m` distinct requests in it, with all distances between them in
+`{1/2, 1, 3/2, 2}`, and a shortest tour `t` through these requests, of length `m`, such that the
+expected length of the tour of `A` on `xs` is at least `2 - 3 / √m - 4 / m` times the length of
+`t`. See the module documentation. -/
+theorem randomized_lower_bound {m : ℕ} (hm : 4 ≤ m)
+    {Ω : Type v} [MeasurableSpace Ω] (μ : Measure Ω) [IsProbabilityMeasure μ]
+    (A : Ω → ∀ {β : Type u} [MetricSpace β], List β → List β)
+    (legal : ∀ (ω : Ω) {β : Type u} [MetricSpace β] (xs : List β) (x : β),
+      ∃ l r, A ω xs = l ++ r ∧ A ω (xs ++ [x]) = l ++ x :: r)
+    (perm : ∀ (ω : Ω) {β : Type u} [MetricSpace β] (xs : List β), (A ω xs).Perm xs)
+    (only_distances : ∀ (ω : Ω) {β γ : Type u} [MetricSpace β] [MetricSpace γ] (f : β → γ)
+      (xs : List β), (∀ a ∈ xs, ∀ b ∈ xs, dist (f a) (f b) = dist a b) →
+        A ω (xs.map f) = (A ω xs).map f)
+    (measurable : ∀ {β : Type u} [MetricSpace β] (xs : List β),
+      Measurable fun ω => tourLength (A ω xs)) :
+    ∃ (β : Type u) (_ : MetricSpace β) (xs t : List β), xs.length = 2 * m ∧ xs.Nodup ∧
+      (∀ a ∈ xs, ∀ b ∈ xs, a ≠ b → dist a b ∈ ({1 / 2, 1, 3 / 2, 2} : Set ℝ)) ∧
+      t.Perm xs ∧ tourLength t = m ∧
+      (∀ t' : List β, t'.Perm xs → tourLength t ≤ tourLength t') ∧
+      (2 - 3 / Real.sqrt m - 4 / m) * tourLength t ≤ ∫ ω, tourLength (A ω xs) ∂μ := by
+  sorry
+
+open MeasureTheory in
+/-- **No randomized algorithm is better than `2`-competitive.** For every `C < 2` and every
+randomized online algorithm `A` as in `randomized_lower_bound`, there are a metric space, an
+input `xs` in it, and a tour `t` through the requests of `xs` such that the expected length of
+the tour of `A` on `xs` is larger than `C` times the length of `t`. So `A` is not
+`C`-competitive, even against an adversary who fixes the input in advance. -/
+theorem no_randomized_competitive_below_two {C : ℝ} (hC : C < 2)
+    {Ω : Type v} [MeasurableSpace Ω] (μ : Measure Ω) [IsProbabilityMeasure μ]
+    (A : Ω → ∀ {β : Type u} [MetricSpace β], List β → List β)
+    (legal : ∀ (ω : Ω) {β : Type u} [MetricSpace β] (xs : List β) (x : β),
+      ∃ l r, A ω xs = l ++ r ∧ A ω (xs ++ [x]) = l ++ x :: r)
+    (perm : ∀ (ω : Ω) {β : Type u} [MetricSpace β] (xs : List β), (A ω xs).Perm xs)
+    (only_distances : ∀ (ω : Ω) {β γ : Type u} [MetricSpace β] [MetricSpace γ] (f : β → γ)
+      (xs : List β), (∀ a ∈ xs, ∀ b ∈ xs, dist (f a) (f b) = dist a b) →
+        A ω (xs.map f) = (A ω xs).map f)
+    (measurable : ∀ {β : Type u} [MetricSpace β] (xs : List β),
+      Measurable fun ω => tourLength (A ω xs)) :
+    ∃ (β : Type u) (_ : MetricSpace β) (xs t : List β), t.Perm xs ∧
+      C * tourLength t < ∫ ω, tourLength (A ω xs) ∂μ := by
   sorry
 
 end OnlineTSP

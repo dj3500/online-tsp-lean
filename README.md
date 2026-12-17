@@ -1,6 +1,6 @@
 # A Constant-Competitive Algorithm for Online Metric TSP: Lean formalization
 
-This repository contains a Lean 4 formalization of the three main upper bounds of the manuscript
+This repository contains a Lean 4 formalization of the main results of the manuscript
 
 > Jakub Tarnawski. *A Constant-Competitive Algorithm for Online Metric TSP.*
 
@@ -14,10 +14,11 @@ arrival, in every metric space. The paper also shows that a constant competitive
 ratio is possible in the array model with `n^(1+δ)` cells, for every fixed `δ > 0`
 (Theorem 1.2), and it proves a conjecture of David and Schul: their bound on sums of
 `β`-numbers of connected metric spaces holds without the doubling assumption
-(Theorem 1.4).
+(Theorem 1.4). Finally, it shows that no online algorithm, not even a randomized one,
+is better than `2`-competitive (Theorem 13.2).
 
 The formalization covers the algorithms, the complete proofs of Theorems 1.1, 1.2,
-and 1.4 with the same constants as in the paper, repeated requests, and polynomial
+1.4, and 13.2 with the same constants as in the paper, repeated requests, and polynomial
 bounds on the number of bit operations of exact-arithmetic implementations of both
 algorithms. The paper follows the formal proofs closely; its Appendix A describes the
 formalization. Section, lemma, and theorem numbers below refer to the current version
@@ -37,9 +38,9 @@ lake build
 The library entry point is [DeterministicInsertion.lean](./DeterministicInsertion.lean),
 and its declarations are in the namespace `DeterministicInsertion`. The files
 [Challenge.lean](./Challenge.lean) and [Solution.lean](./Solution.lean) state and prove
-the three main results in the namespace `OnlineTSP` (see below). Apart from the deliberate placeholder in
+the four main results in the namespace `OnlineTSP` (see below). Apart from the deliberate placeholder in
 [Challenge.lean](./Challenge.lean), it contains no `sorry`; it declares no axioms and
-does not use `native_decide`. To list the axioms that the main theorem depends on,
+does not use `native_decide`. To list the axioms that the main theorems depend on,
 compile a file containing
 
 ```lean
@@ -47,6 +48,7 @@ import DeterministicInsertion
 #print axioms DeterministicInsertion.deterministic_online_metric_tsp
 #print axioms DeterministicInsertion.Extension.polynomial_array_online_tsp
 #print axioms DeterministicInsertion.Extension.david_schul_explicit
+#print axioms DeterministicInsertion.LowerBound.randomized_lower_bound
 ```
 
 with `lake env lean <file>`. The output lists only the standard axioms `propext`,
@@ -54,8 +56,8 @@ with `lake env lean <file>`. The output lists only the standard axioms `propext`
 
 ## Statements for auditing
 
-[Challenge.lean](./Challenge.lean) states the three main results using only Mathlib,
-in a form that is short enough to audit. The first is Theorem 1.1:
+[Challenge.lean](./Challenge.lean) states the four main results using only Mathlib,
+in a form that is short enough to audit; the last one is stated in two forms. The first is Theorem 1.1:
 
 ```lean
 theorem exists_constant_competitive_online_tsp :
@@ -130,11 +132,60 @@ theorem david_schul_without_doubling {A p : ℝ} (hA : 1 ≤ A) (hp : 2 < p) :
             ENNReal.ofReal C * μH[1] (Set.univ : Set Y)
 ```
 
-[Solution.lean](./Solution.lean) proves the three statements from the development, with
+Theorem 13.2 is stated in two forms. A randomized online algorithm is a probability
+distribution over deterministic online algorithms: a probability space `(Ω, μ)` and, for
+every outcome `ω`, a function `A ω` with the properties 1–3 of the first theorem, such that
+the length of the tour of `A ω` on every input is a measurable function of `ω`. The input
+is fixed in advance, without knowledge of `ω`, and the cost is the expected length of the
+tour. For every `m ≥ 4`, the first form gives an input of `2 m` distinct requests, with
+all distances between them in `{1/2, 1, 3/2, 2}`, and a shortest tour `t` of
+length `m`, on which the expected length is at least `2 - 3 / √m - 4 / m` times the length
+of `t`:
+
+```lean
+theorem randomized_lower_bound {m : ℕ} (hm : 4 ≤ m)
+    {Ω : Type v} [MeasurableSpace Ω] (μ : Measure Ω) [IsProbabilityMeasure μ]
+    (A : Ω → ∀ {β : Type u} [MetricSpace β], List β → List β)
+    (legal : ∀ (ω : Ω) {β : Type u} [MetricSpace β] (xs : List β) (x : β),
+      ∃ l r, A ω xs = l ++ r ∧ A ω (xs ++ [x]) = l ++ x :: r)
+    (perm : ∀ (ω : Ω) {β : Type u} [MetricSpace β] (xs : List β), (A ω xs).Perm xs)
+    (only_distances : ∀ (ω : Ω) {β γ : Type u} [MetricSpace β] [MetricSpace γ] (f : β → γ)
+      (xs : List β), (∀ a ∈ xs, ∀ b ∈ xs, dist (f a) (f b) = dist a b) →
+        A ω (xs.map f) = (A ω xs).map f)
+    (measurable : ∀ {β : Type u} [MetricSpace β] (xs : List β),
+      Measurable fun ω => tourLength (A ω xs)) :
+    ∃ (β : Type u) (_ : MetricSpace β) (xs t : List β), xs.length = 2 * m ∧ xs.Nodup ∧
+      (∀ a ∈ xs, ∀ b ∈ xs, a ≠ b → dist a b ∈ ({1 / 2, 1, 3 / 2, 2} : Set ℝ)) ∧
+      t.Perm xs ∧ tourLength t = m ∧
+      (∀ t' : List β, t'.Perm xs → tourLength t ≤ tourLength t') ∧
+      (2 - 3 / Real.sqrt m - 4 / m) * tourLength t ≤ ∫ ω, tourLength (A ω xs) ∂μ
+```
+
+The second form says that no randomized online algorithm is `C`-competitive for any
+`C < 2`:
+
+```lean
+theorem no_randomized_competitive_below_two {C : ℝ} (hC : C < 2)
+    {Ω : Type v} [MeasurableSpace Ω] (μ : Measure Ω) [IsProbabilityMeasure μ]
+    (A : Ω → ∀ {β : Type u} [MetricSpace β], List β → List β)
+    (legal : ∀ (ω : Ω) {β : Type u} [MetricSpace β] (xs : List β) (x : β),
+      ∃ l r, A ω xs = l ++ r ∧ A ω (xs ++ [x]) = l ++ x :: r)
+    (perm : ∀ (ω : Ω) {β : Type u} [MetricSpace β] (xs : List β), (A ω xs).Perm xs)
+    (only_distances : ∀ (ω : Ω) {β γ : Type u} [MetricSpace β] [MetricSpace γ] (f : β → γ)
+      (xs : List β), (∀ a ∈ xs, ∀ b ∈ xs, dist (f a) (f b) = dist a b) →
+        A ω (xs.map f) = (A ω xs).map f)
+    (measurable : ∀ {β : Type u} [MetricSpace β] (xs : List β),
+      Measurable fun ω => tourLength (A ω xs)) :
+    ∃ (β : Type u) (_ : MetricSpace β) (xs t : List β), t.Perm xs ∧
+      C * tourLength t < ∫ ω, tourLength (A ω xs) ∂μ
+```
+
+[Solution.lean](./Solution.lean) proves the five statements from the development, with
 the same definitions. For the first, the algorithm is `onlineTour`, and property 3 is
 `onlineTour_map` in [Equivariance.lean](./DeterministicInsertion/Equivariance.lean).
 For the second, the algorithm is `Extension.arrayLayout q` for an integer `q` with
-`3 / q ≤ δ`; for the third, the constant is `Extension.davidSchulConstant`. The file
+`3 / q ≤ δ`; for the third, the constant is `Extension.davidSchulConstant`. The fourth and
+fifth are `LowerBound.randomized_lower_bound` and `LowerBound.no_randomized_competitive_below_two`. The file
 [comparator.json](./comparator.json) configures Lean's comparator, which checks that
 `Solution` proves exactly the statements in `Challenge`, using only the axioms
 `propext`, `Classical.choice`, and `Quot.sound`:
@@ -245,9 +296,11 @@ stated otherwise.
 The David–Schul theorem uses Mathlib's normalization of one-dimensional
 Hausdorff measure, and an `ENNReal` sum, so infinite measure and arbitrary
 index sets are covered. It uses `betaSquared ^ (p / 2)` for `β^p`. The constant
-of `david_schul_explicit` depends only on `A` and `p`; the statement
-`david_schul_without_doubling` of the development only asserts that some constant
-exists, and the version in [Challenge.lean](./Challenge.lean) states the uniform one.
+of `david_schul_explicit` depends only on `A` and `p`, and both
+`david_schul_without_doubling` of the development and the version in
+[Challenge.lean](./Challenge.lean) choose the constant before the space and the
+families `X i`. In the theorem of David and Schul, the constant also depends on the
+doubling constant of the space.
 
 The array theorem uses a known horizon `n` and zero-based cell numbers. Each
 arrival writes exactly one previously empty cell, including repeated requests.
@@ -268,10 +321,30 @@ schoolbook bit-work bound `arrayPolynomial q n B` for `B`-bit distance words.
 The bound counts distance lookups, not the cost of an external distance oracle.
 Run the exact-arithmetic regressions with `lake env lean ArrayTests.lean`.
 
+## Lower bound
+
+[DeterministicInsertion/LowerBound.lean](./DeterministicInsertion/LowerBound.lean)
+imports the formalization of Theorem 13.2 (Section 13 of the paper). The names in this
+section are in `DeterministicInsertion.LowerBound`. The development also derives that no
+deterministic online algorithm is better than `2`-competitive
+(`no_deterministic_competitive_below_two`), which contains the statement of
+Proposition 13.1; the five-point proof of Proposition 13.1 is not formalized.
+
+| Step of the proof of Theorem 13.2 | Lean declaration |
+|---|---|
+| The metric spaces `M_ρ` and equation (7) | `Point`, `Point.pos`, `Point.hub`, `d2`, `d2_triangle`, `d2_eq_cycDist_of_lt`, `hub_add_hub_le` ([Space.lean](./DeterministicInsertion/LowerBound/Space.lean)); `cycDist`, `cycDist_triangle` ([Cycle.lean](./DeterministicInsertion/LowerBound/Cycle.lean)) |
+| The distances in `M_ρ` | `d2_vertex_vertex`, `d2_vertex_mid`, `d2_mid_mid`, `dist_mem` ([Space.lean](./DeterministicInsertion/LowerBound/Space.lean)) |
+| The input and the optimum | `input`, `cycleTour`, `listCycleLength_cycleTour`, `le_listCycleLength` ([Space.lean](./DeterministicInsertion/LowerBound/Space.lean)) |
+| The tour of a deterministic algorithm visits `V` in an order `π` that does not depend on `ρ` | `IsOnlineAlgorithm`, `tour_vertices_eq`, `filterMap_vertices_append`, `filterMap_input_eq` ([Result.lean](./DeterministicInsertion/LowerBound/Result.lean)) |
+| Arcs, and the bound `2m - m/s - Y_ρ` | `path_bound`, `arc_bound`, `arc_bound_scaled`, `tour_bound` ([Arcs.lean](./DeterministicInsertion/LowerBound/Arcs.lean)) |
+| Averaging `Y_ρ` over `ρ` | `card_near_le`, `card_close_eq`, `card_close_le`, `sum_cyclicClosePairs_le` ([Cycle.lean](./DeterministicInsertion/LowerBound/Cycle.lean)) |
+| The average over `ρ` for a deterministic algorithm | `lower_bound_arith`, `sum_listCycleLength_ge` ([Result.lean](./DeterministicInsertion/LowerBound/Result.lean)) |
+| Randomized algorithms; Proposition 13.1 | `randomized_lower_bound`, `no_randomized_competitive_below_two`, `no_deterministic_competitive_below_two` ([Result.lean](./DeterministicInsertion/LowerBound/Result.lean)) |
+
 ## Correspondence with the paper
 
-The following table is Table 2 of the paper; Table 3 is the table in the section on
-extensions above.
+The following table is Table 2 of the paper; Tables 3 and 4 are the tables in the
+sections on extensions and on the lower bound above.
 
 | Result in the paper | Lean declarations (file) |
 |---|---|
@@ -329,6 +402,13 @@ in the following points of presentation.
   batch is defined from the current guide (`rebuildBatch`), as in Section 11.2, and
   Lemma 11.3 shows that this never moves a request. In Section 12, `β^p` is written as
   `(β^2)^(p/2)` and the sum is taken in `ENNReal`.
+
+- **Lower bound.** In Section 13, the metric of `M_ρ` is defined by equation (7), with
+  all distances doubled so that they are natural numbers (`d2`) and the points of the
+  cycle `C_ρ` numbered by their positions `0, 1, …, 2m - 1`; the formalization checks that
+  this is a metric with the distances listed in the proof. It averages over all
+  permutations `ρ` of `Fin m`, and the bound on the length holds for every tour through
+  the input (`tour_bound`).
 
 ## Terminology
 
