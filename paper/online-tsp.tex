@@ -26,6 +26,21 @@
 \newtheorem{remark}[theorem]{Remark}
 
 \crefname{claim}{Claim}{Claims}
+% Give labels in theorem-like environments that share the counter of theorems their own cleveref
+% type, and name the appendix as such; some recent LaTeX releases need both explicitly.
+\AddToHook{env/lemma/begin}{\crefalias{theorem}{lemma}}
+\AddToHook{env/proposition/begin}{\crefalias{theorem}{proposition}}
+\AddToHook{env/corollary/begin}{\crefalias{theorem}{corollary}}
+\AddToHook{env/claim/begin}{\crefalias{theorem}{claim}}
+\AddToHook{env/definition/begin}{\crefalias{theorem}{definition}}
+\AddToHook{env/remark/begin}{\crefalias{theorem}{remark}}
+\crefname{theorem}{Theorem}{Theorems}
+\crefname{lemma}{Lemma}{Lemmas}
+\crefname{proposition}{Proposition}{Propositions}
+\crefname{corollary}{Corollary}{Corollaries}
+\crefname{definition}{Definition}{Definitions}
+\crefname{remark}{Remark}{Remarks}
+\crefname{appendix}{Appendix}{Appendices}
 
 \newcommand{\R}{\mathbb{R}}
 \newcommand{\Z}{\mathbb{Z}}
@@ -2354,6 +2369,7 @@ Online metric TSP is a problem with minimal recourse: each arrival removes one e
 \bibliography{online-tsp}
 
 \appendix
+\crefalias{section}{appendix}
 
 %=============================================================================
 \section{Formal verification}

@@ -51,7 +51,7 @@ project:
 sources:
   - title: "A Constant-Competitive Algorithm for Online Metric TSP"
     authors: ["Jakub Tarnawski"]
-    id: "https://hexagonmath.org/2612.03605v1"
+    id: "https://hexagonmath.org/2612.03605"
     type: "article"
     location: "All results; Appendix A describes the formalization"
     relationship: "formalizes"
