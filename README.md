@@ -4,6 +4,11 @@ This repository contains a Lean 4 formalization of all results of the paper
 
 > Jakub Tarnawski. *A Constant-Competitive Algorithm for Online Metric TSP.*
 
+The paper is included in the directory [paper](./paper): the PDF
+[online-tsp.pdf](./paper/online-tsp.pdf), its LaTeX source
+[online-tsp.tex](./paper/online-tsp.tex), and the bibliography
+[online-tsp.bib](./paper/online-tsp.bib).
+
 In *online metric TSP*, points of a metric space arrive one at a time. An algorithm
 maintains a tour of all points received so far: each new point is inserted between
 two consecutive points of the current tour, and the relative order of the earlier
@@ -26,8 +31,8 @@ bounds on the running time of implementations of both algorithms, in bit operati
 exact rational arithmetic and, for the algorithm of Theorem 1.1, in the unit-cost model.
 The paper follows the formal proofs closely; its Appendix A summarizes the formalization, and the
 tables below list the Lean declarations for all results of the paper.
-Section, lemma, and theorem numbers below refer to the current version
-of the paper.
+Section, lemma, and theorem numbers below refer to the version of the paper in
+[paper](./paper).
 
 ## Building
 
