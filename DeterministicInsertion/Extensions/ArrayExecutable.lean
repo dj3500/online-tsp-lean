@@ -196,7 +196,7 @@ theorem binaryCopies_eq (base : ℤ) (batch : List P.Request) :
   · rfl
 
 theorem binaryOccupied_eq (g N : ℕ) (j : ℤ) (batch : List P.Request)
-    (hj : P.offline.length < scale (j+1)) :
+    (hj : guideLength xs < scale (j+1)) :
     binaryOccupied d P.state g N j (batch.map Subtype.val) = P.occupied g N j batch := by
   let h := batchDepth g N
   let base := j - (g : ℤ) * h
@@ -215,11 +215,7 @@ theorem binaryOccupied_eq (g N : ℕ) (j : ℤ) (batch : List P.Request)
     change f b.node = f P.tree.root
     rw [P.only_root_high hj b.node ht']
   have hn := (arrivalCopies_nodup P.tree base (batch.map P.site)).map (CopyId.map_inj H.inj)
-  have hQ : 0 < D.overflow := by
-    change 0 < binaryOverflow g
-    rw [binaryOverflow, Nat.pos_iff_ne_zero, ne_eq, Nat.ceil_eq_zero]
-    have hpos : (0 : ℝ) < (2 * ratScale g : ℚ) := by push_cast; simp [scale_pos]
-    exact not_le_of_gt (by exact_mod_cast hpos)
+  have hQ : 0 < D.overflow := binaryOverflow_pos g
   have hbin (i : ℕ) (w : ℕ) : D.bin i w < D.preferred :=
     (min_le_left _ _).trans_lt (by
       change binaryPreferred g - 1 < binaryPreferred g
@@ -310,13 +306,12 @@ variable (hden : ∀ a b, 0 < (d a b).den)
 include hval hden
 
 private theorem rebuild_eq {xs : List α} (P : Snapshot xs) (hne : xs ≠ []) (g s : ℕ)
-    (b : Batch) (hj : P.offline.length < scale (b.level+1)) :
+    (b : Batch) (hj : guideLength xs < scale (b.level+1)) :
     binaryOccupied d P.state g (b.capacity s) b.level (suffix xs b.used) = rebuildBatch g s xs b := by
   rw [rebuildBatch, dite_eq_left hne, ← suffixSites_values]
   have hs : P.state = (snapshot xs hne).state := Option.some.inj (P.core.symm.trans (snapshot xs hne).core)
   rw [hs]
-  apply Snapshot.binaryOccupied_eq _ d hval hden
-  rwa [(snapshot xs hne).offline_length, ← P.offline_length]
+  exact Snapshot.binaryOccupied_eq _ d hval hden _ _ _ _ hj
 
 theorem binaryStream_eq {q n : ℕ} (hq : 0 < q) (hn : 0 < n) (xs : List α) :
     binaryStream d (7*q) (binaryGrowth n q) xs = some (xs, onlineCore xs, arrayState q n xs) := by
@@ -352,7 +347,7 @@ theorem binaryStream_eq {q n : ℕ} (hq : 0 < q) (hn : 0 < n) (xs : List α) :
     apply congrArg (fun a => (zs, some P.state, a))
     apply StreamState.stepWith_congr
     intro b hj
-    exact rebuild_eq d hval hden P hne g s b (by rw [P.offline_length]; exact (scaleBand_spec hj).2)
+    exact rebuild_eq d hval hden P hne g s b (scaleBand_spec hj).2
 
 theorem binaryArray_eq {q n : ℕ} (hq : 0 < q) (hn : 0 < n) (xs : List α) :
     binaryArray d q n xs = some (arrayLayout q n xs) := by

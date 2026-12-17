@@ -231,8 +231,8 @@ theorem arrayLayout_valid (q n : ℕ) (hq : 0 < q) (hn : 0 < n) {δ : ℝ}
 
 universe u
 
-/-- E2.1, the space and competitive-ratio guarantee for the actual online
-allocator. Cell numbers are zero-based; their relative order is the array path. -/
+/-- Theorem thm:array (Polynomial space): the space and competitive-ratio guarantee for the
+actual online allocator. Cell numbers are zero-based; their relative order is the array path. -/
 theorem polynomial_array_online_tsp_geometric {δ : ℝ} (hδ : 0 < δ) :
     ∃ C : ℝ, 0 < C ∧ ∃ A : ∀ {Y : Type u} [MetricSpace Y] [DecidableEq Y],
       ℕ → List Y → Layout Y,

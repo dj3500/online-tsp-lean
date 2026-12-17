@@ -2,8 +2,9 @@ module
 
 public import DeterministicInsertion.Covers
 
-/-! Packing near anchors (Lemma 6.9 of the paper, `enlargement` here), with the passage
-and cover-replacement estimates that it uses (Lemmas 2.6 and 6.5 of the paper). -/
+/-! Packing near anchors (Lemma `lem:enlargement` of the paper, `enlargement` here), with the
+passage and cover-replacement estimates that it uses (Lemmas `lem:passages` and `lem:replacement`
+of the paper). -/
 
 @[expose] public section
 

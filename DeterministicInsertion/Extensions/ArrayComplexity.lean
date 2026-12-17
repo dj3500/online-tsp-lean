@@ -3,9 +3,30 @@ module
 public import DeterministicInsertion.Extensions.ArrayWork
 
 /-!
-The bit-cost model is the one used for the insertion guide: labels and distance
-lookups are opaque, and integer operations use schoolbook arithmetic. For fixed
-`q`, the rational constants depending only on `q` can be evaluated once.
+# Word sizes of the array allocator
+
+The operations of the allocator are counted along its code in `ArrayOps` and priced in `ArrayCost`
+at one word size `wordLimit q n B` for at most `n` arrivals whose distances have width at most `B`
+(as in the guide, labels and distance lookups are opaque, and integer operations use schoolbook
+arithmetic). With `g = 7q`, `H = depthLimit q n` a bound for the depth of a batch,
+`W = bandWidth n B` a bound for the width of the length of the guide, and
+`L = ascentLimit g B H (2W + 1)` a bound for the climbs and the exponents of the slots, this file
+shows that the operands fit:
+* the band: the length of the guide has width at most `W` and its band `J` satisfies
+  `|J| ≤ 2W + 1` (`guideBand_abs`); the scales and cross products of its search are below
+  `2 ^ (5W)` (`band_operand_bounds`);
+* a placement: every climb from a request to the base of its batch has at most `L` steps, every
+  slot fraction is below `2 ^ (B + 8L + 4)`, and the tests of the depth `N * 2 ^ (gk)` and
+  `3 ^ (gk)` are below `2 ^ wordLimit q n B` (`batch_operand_bounds`, `depth_operand_bounds`), the
+  depth is at most `H` (`batchDepth_limit`), and the addresses of a batch of depth `h` are below
+  `(n + 1) * binaryRadix g ^ h` (`Routing.cells_address_le`);
+* the reservations and the cells of the array are below `2 ^ wordLimit q n B`
+  (`reservation_word_bound`);
+* the constants, the cutoff and the growth factor (`setup_operand_bounds`).
+
+Ages, serial numbers, counters and lengths are at most `n`, and levels at most `2B + 1` in absolute
+value (`Snapshot.birth_abs`); `wordLimit_covers` collects the inequalities between these sizes and
+the word size.
 -/
 
 @[expose] public section
@@ -15,8 +36,13 @@ open scoped BigOperators Classical
 
 namespace DeterministicInsertion.Extension
 
+/-- A bound for the depth of a batch of capacity at most `n ^ q` (`batchDepth_limit`). -/
 def depthLimit (q n : ℕ) : ℕ := 2 * (q*n+1) + 1
+/-- A bound for the width of the length of a tour through `n` requests whose distances have width
+at most `B` (`guideBand_abs`). -/
 def bandWidth (n B : ℕ) : ℕ := (B+1)*n + 1
+/-- A bound for the climbs and the exponents of a batch of depth `h` at a level `J` with grouping
+`g` (`bottomClimb_limit`, `groupedExponent_limit`). -/
 def ascentLimit (g B h J : ℕ) : ℕ := J + g*(h+1) + 2*B + 2
 
 theorem batchCapacity_size {q n : ℕ} (hn : 0 < n) (hq : 0 < q)
@@ -162,32 +188,8 @@ theorem guideBand_abs {t : State α} (hc : onlineCore xs = some t) (B : ℕ)
 
 end Input
 
-def routeParentOps (n g : ℕ) : ℕ := 8*(n+1)*(g+1)
-
-def routeBinOps (n g L : ℕ) : ℕ := routeParentOps n g + 16*(n+L+4)
-
-def reservationOps (g i h : ℕ) : ℕ := 32*(i+1+(g+1)*(h+1)^2)
-
-def binaryBatchOps {α : Type*} (d : α → α → BinaryDistance) (g s B : ℕ)
-    (p : List α) (t : State α) (b : Batch) : ℕ :=
-  let m := p.length
-  let h := binaryDepth g (b.capacity s)
-  let L := ascentLimit g B h b.level.natAbs
-  let base := b.level - (g : ℤ)*h
-  let l := binaryCopies d t base (suffix p b.used)
-  let C := binaryRouting d t base g
-  128*(m+1)^2*(L+1) + C.cellsOps 0 (routeParentOps m g) (routeBinOps m g L) h l
-
-/-- Charges the open batch once and each currently reserved interval up to
-four times (including sealing and reading the layout). The band scan has
-`4*w+1` candidates, each with exponents of magnitude at most `2*w`. -/
-def arrayStageOps {α : Type*} (d : α → α → BinaryDistance) (g s B : ℕ)
-    (p : List α) (t : State α) (a : StreamState α) : ℕ :=
-  let w := (distanceCycle d t.tour).width
-  64*(w+1)^2 + 64*(p.length+1)^2 +
-    4*((a.batches.map fun b => reservationOps g b.number (binaryDepth g (b.capacity s))).sum) +
-    (a.batches.head?.map (binaryBatchOps d g s B p t)).getD 0
-
+/-- The word size at which the operations of the array allocator are priced, for at most `n`
+arrivals whose distances have width at most `B`. -/
 def wordLimit (q n B : ℕ) : ℕ :=
   let g := 7*q
   let H := depthLimit q n
@@ -195,9 +197,8 @@ def wordLimit (q n B : ℕ) : ℕ :=
   let L := ascentLimit g B H (2*W+1)
   64*(1 + B + W + L + (q+1)*(n+1) + (g+binaryRadix g+binaryRootCopies g+1)*(H+1))
 
-/-- Word operations are bounded by schoolbook carry/shift additions and long
-division. A division takes at most one comparison and subtraction per bit;
-the factor also allows for a sign bit and Euclidean adjustment. -/
+/-- A bound for the cells of a multiplication (`mulCells w w`, `schoolbook_mul_le_wordCells`)
+and of a division (`divCells w w`, `divCells_le_wordCells`) of words of at most `w` bits. -/
 def wordCells (w : ℕ) : ℕ := 8*(w+1)^2
 
 theorem wordLimit_covers (q n B : ℕ) :
@@ -230,32 +231,148 @@ theorem schoolbook_mul_le_wordCells {a b w : ℕ} (ha : a ≤ w) (hb : b ≤ w) 
   unfold wordCells
   nlinarith
 
-def stagePolynomial (q n B : ℕ) : ℕ :=
-  let g := 7*q
-  let H := depthLimit q n
-  let W := bandWidth n B
-  let L := ascentLimit g B H (2*W+1)
-  64*(W+1)^2 + 64*(n+1)^2 + 4*(n*reservationOps g q H) +
-    (128*(n+1)^2*(L+1) + (H+1)*Routing.layerOps n (routeParentOps n g) (routeBinOps n g L))
+section Setup
 
-theorem binaryBatchOps_le {α : Type*} (d : α → α → BinaryDistance) (g s B : ℕ)
-    (p : List α) (t : State α) (b : Batch) (n H J : ℕ) (hp : p.length ≤ n)
-    (hH : binaryDepth g (b.capacity s) ≤ H) (hJ : b.level.natAbs ≤ J) :
-    binaryBatchOps d g s B p t b ≤
-      let L := ascentLimit g B H J
-      128*(n+1)^2*(L+1) + (H+1)*Routing.layerOps n (routeParentOps n g) (routeBinOps n g L) := by
-  unfold binaryBatchOps
-  dsimp only
-  have hlen : (binaryCopies d t (b.level - (g : ℤ)*binaryDepth g (b.capacity s)) (suffix p b.used)).length ≤ n := by
-    simpa only [binaryCopies, List.length_map, List.length_zipIdx, suffix, List.length_drop] using
-      ((Nat.sub_le p.length (p.length - b.used)).trans hp)
-  refine (Nat.add_le_add (le_refl _) (Routing.cellsOps_le _ _ _ _ _ _ n hlen)).trans ?_
-  simp only [Routing.layerOps, routeParentOps, routeBinOps, ascentLimit]
-  gcongr
+/-- The operands of the work that does not depend on the arrivals fit the word size
+`wordLimit q n B` when `0 < q` and `0 < n`. With `g = 7q`: the values of `binaryPreferred g` and
+`binaryOverflow g` are at most `12 * 3 ^ g + 2 ^ g`, and those of `binaryRootCopies g` at most
+`3 * (15 * 9 ^ g + 6 ^ g) + 4 ^ g * binaryOverflow g`; the values of `binaryCutoff q` (the
+constants, their products, and the powers of `1 + 8 * K_root * B`) are at most the cutoff; and
+the guesses of Newton's method in `binaryGrowth n q` decrease from `n - 1`, so that its values
+are at most `(n - 1) ^ q` or `(q + 1) * n`. -/
+theorem setup_operand_bounds {q n : ℕ} (hq : 0 < q) (hn : 0 < n) (B : ℕ) :
+    12 * 3 ^ (7 * q) + 2 ^ (7 * q) < 2 ^ wordLimit q n B ∧
+      3 * (15 * 9 ^ (7 * q) + 6 ^ (7 * q)) + 4 ^ (7 * q) * binaryOverflow (7 * q) <
+        2 ^ wordLimit q n B ∧
+      binaryCutoff q < 2 ^ wordLimit q n B ∧ (n - 1) ^ q < 2 ^ wordLimit q n B ∧
+      (q + 1) * n < 2 ^ wordLimit q n B := by
+  have hK : wordLimit q n B = 64 * (1 + B + bandWidth n B +
+      ascentLimit (7 * q) B (depthLimit q n) (2 * bandWidth n B + 1) + (q + 1) * (n + 1) +
+      (7 * q + binaryRadix (7 * q) + binaryRootCopies (7 * q) + 1) * (depthLimit q n + 1)) := rfl
+  have hcut : binaryCutoff q = (1 + 8 * binaryRootCopies (7 * q) * binaryRadix (7 * q)) ^ q := rfl
+  have hO : binaryOverflow (7 * q) ≤ 2 * 3 ^ (7 * q) + 2 ^ (7 * q) := by
+    unfold binaryOverflow
+    exact (Nat.div_le_self _ _).trans (Nat.sub_le _ _)
+  have hH : 2 * q + 3 ≤ depthLimit q n := by
+    have := Nat.mul_le_mul_left q hn
+    unfold depthLimit
+    omega
+  generalize wordLimit q n B = K at hK ⊢
+  generalize binaryOverflow (7 * q) = O at hO ⊢
+  generalize binaryCutoff q = C at hcut ⊢
+  generalize binaryRootCopies (7 * q) = R at hK hcut
+  generalize binaryRadix (7 * q) = U at hK hcut
+  generalize depthLimit q n = H at hK hH
+  generalize bandWidth n B = W at hK
+  generalize ascentLimit (7 * q) B H (2 * W + 1) = L at hK
+  generalize hg : 7 * q = g at hK hO ⊢
+  generalize hX : (g + U + R + 1) * (H + 1) = X at hK
+  generalize hY : (q + 1) * (n + 1) = Y at hK
+  have hX₁ : g + U + R + 1 ≤ X := hX ▸ Nat.le_mul_of_pos_right _ (by omega)
+  have hX₂ : (R + U + 4) * q ≤ X := by
+    rw [← hX]
+    calc
+      (R + U + 4) * q ≤ (g + U + R + 1) * q := Nat.mul_le_mul_right q (by omega)
+      _ ≤ _ := Nat.mul_le_mul_left _ (by omega)
+  have hY₁ : n * q ≤ Y := by rw [← hY]; nlinarith
+  have hY₂ : (q + 1) * n ≤ Y := by rw [← hY]; exact Nat.mul_le_mul_left _ (by omega)
+  have hpow (a k e : ℕ) (ha : a ≤ 2 ^ k) : a ^ e ≤ 2 ^ (k * e) := by
+    rw [pow_mul]
+    exact Nat.pow_le_pow_left ha e
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · have h3 : 3 ^ g ≤ 2 ^ (2 * g) := hpow 3 2 g (by norm_num)
+    have h2 : 2 ^ g ≤ 2 ^ (2 * g) := Nat.pow_le_pow_right (by decide) (by omega)
+    calc
+      12 * 3 ^ g + 2 ^ g < 16 * 2 ^ (2 * g) := by
+        have : 0 < 2 ^ (2 * g) := by positivity
+        omega
+      _ = 2 ^ (2 * g + 4) := by rw [pow_add]; ring
+      _ ≤ 2 ^ K := Nat.pow_le_pow_right (by decide) (by omega)
+  · have h9 : 9 ^ g ≤ 2 ^ (4 * g) := hpow 9 4 g (by norm_num)
+    have h6 : 6 ^ g ≤ 2 ^ (4 * g) := hpow 6 4 g (by norm_num)
+    have h12 : 12 ^ g ≤ 2 ^ (4 * g) := hpow 12 4 g (by norm_num)
+    have h23 : 2 ^ g ≤ 3 ^ g := Nat.pow_le_pow_left (by decide) g
+    have h4 : 4 ^ g * O ≤ 3 * 2 ^ (4 * g) := by
+      calc
+        4 ^ g * O ≤ 4 ^ g * (3 * 3 ^ g) := Nat.mul_le_mul_left _ (by omega)
+        _ = 3 * 12 ^ g := by rw [show (12 : ℕ) = 4 * 3 by rfl, mul_pow]; ring
+        _ ≤ 3 * 2 ^ (4 * g) := Nat.mul_le_mul_left 3 h12
+    calc
+      3 * (15 * 9 ^ g + 6 ^ g) + 4 ^ g * O < 64 * 2 ^ (4 * g) := by
+        have : 0 < 2 ^ (4 * g) := by positivity
+        omega
+      _ = 2 ^ (4 * g + 6) := by rw [pow_add]; ring
+      _ ≤ 2 ^ K := Nat.pow_le_pow_right (by decide) (by omega)
+  · have hM : 1 + 8 * R * U ≤ 2 ^ (R + U + 4) := by
+      have hR := Nat.lt_two_pow_self (n := R)
+      have hU := Nat.lt_two_pow_self (n := U)
+      have hRU : R * U ≤ 2 ^ R * 2 ^ U := Nat.mul_le_mul hR.le hU.le
+      have h1 : 1 ≤ 2 ^ R * 2 ^ U := Nat.one_le_iff_ne_zero.mpr (by positivity)
+      have he : 2 ^ (R + U + 4) = 16 * (2 ^ R * 2 ^ U) := by rw [pow_add, pow_add]; ring
+      rw [he]
+      nlinarith
+    rw [hcut]
+    calc
+      (1 + 8 * R * U) ^ q ≤ 2 ^ ((R + U + 4) * q) := hpow _ _ q hM
+      _ < 2 ^ K := Nat.pow_lt_pow_right (by decide) (by omega)
+  · calc
+      (n - 1) ^ q ≤ n ^ q := Nat.pow_le_pow_left (Nat.sub_le n 1) q
+      _ ≤ 2 ^ (n * q) := hpow n n q Nat.lt_two_pow_self.le
+      _ < 2 ^ K := Nat.pow_lt_pow_right (by decide) (by omega)
+  · calc
+      (q + 1) * n < 2 ^ ((q + 1) * n) := Nat.lt_two_pow_self
+      _ ≤ 2 ^ K := Nat.pow_le_pow_right (by decide) (by omega)
+
+/-- The operands of the search of `binaryDepth` for a batch of number at most `q`: every test
+`depthFits (7q) N k` forms `N * 2 ^ (7q k)` and `3 ^ (7q k)`, which are below `2 ^ K`. -/
+theorem depth_operand_bounds {q n : ℕ} (hq : 0 < q) (hn : 0 < n) (B : ℕ) {b : Batch}
+    (hb : b.number ≤ q) :
+    let g := 7 * q
+    let N := b.capacity (binaryGrowth n q)
+    ∀ k ≤ binaryDepth g N,
+      N * 2 ^ (g * k) < 2 ^ wordLimit q n B ∧ 3 ^ (g * k) < 2 ^ wordLimit q n B := by
+  intro g N k hk
+  let H := depthLimit q n
+  let K := wordLimit q n B
+  have hH : binaryDepth g N ≤ H := batchDepth_limit hn hq hb
+  have hc : N < 2 ^ (q * n + 1) := Nat.size_le.mp (batchCapacity_size hn hq hb)
+  have he : g * k ≤ g * H := Nat.mul_le_mul_left _ (hk.trans hH)
+  have hK : q * n + 2 * (g * H) + 2 ≤ K := by
+    simpa only [g, H, K, Nat.mul_assoc] using (wordLimit_covers q n B).2.2.1
+  refine ⟨?_, ?_⟩
+  · have h₀ := Nat.mul_le_mul hc.le (Nat.pow_le_pow_right (by decide : 0 < 2) he)
+    rw [← pow_add] at h₀
+    exact h₀.trans_lt (Nat.pow_lt_pow_right (by decide : 1 < 2) (by omega))
+  · have h₀ : (3 : ℕ) ^ (g * k) ≤ (2 ^ 2) ^ (g * k) := Nat.pow_le_pow_left (by decide) _
+    rw [← pow_mul] at h₀
+    exact h₀.trans_lt (Nat.pow_lt_pow_right (by decide : 1 < 2) (by omega))
+
+/-- The operands of the band of a length `D` of width at most `bandWidth n B` (the length of the
+guide, `guideBand_abs`): for every candidate `j` of `roundBinary D D.width`, `binaryScale j` and
+the two products of `D.le (binaryScale j)` are below `2 ^ wordLimit q n B`. -/
+theorem band_operand_bounds {q n B : ℕ} {D : BinaryDistance} (hD : D.width ≤ bandWidth n B)
+    {j : ℤ} (hj : j ∈ roundCandidates D.width) :
+    (binaryScale j).num < 2 ^ wordLimit q n B ∧ (binaryScale j).den < 2 ^ wordLimit q n B ∧
+      D.num * (binaryScale j).den < 2 ^ wordLimit q n B ∧
+      (binaryScale j).num * D.den < 2 ^ wordLimit q n B := by
+  let W := bandWidth n B
+  have hW : 5 * W + 2 ≤ wordLimit q n B := (wordLimit_covers q n B).1
+  have hj' : j.natAbs ≤ 2 * W := (candidate_exponent_bound hj).trans (by omega)
+  obtain ⟨hu, hv⟩ := binaryScale_size hj'
+  obtain ⟨hn, hd⟩ := BinaryDistance.lt_of_width hD
+  have h4 : 2 ^ (4 * W) < 2 ^ wordLimit q n B := Nat.pow_lt_pow_right (by decide) (by omega)
+  have h5 : 2 ^ (5 * W) ≤ 2 ^ wordLimit q n B := Nat.pow_le_pow_right (by decide) (by omega)
+  have he : 2 ^ (5 * W) = 2 ^ W * 2 ^ (4 * W) := by rw [← pow_add]; congr 1; omega
+  have he' : 2 ^ (5 * W) = 2 ^ (4 * W) * 2 ^ W := by rw [← pow_add]; congr 1; omega
+  refine ⟨hu.trans_lt h4, hv.trans_lt h4, ?_, ?_⟩
+  · exact (Nat.mul_lt_mul_of_lt_of_le hn hv (Nat.pow_pos (by decide))).trans_le (he ▸ h5)
+  · exact (Nat.mul_lt_mul_of_le_of_lt hu hd (Nat.pow_pos (by decide))).trans_le (he' ▸ h5)
+
+end Setup
 
 section Polynomial
 
-private theorem sumMap_le {α : Type*} (l : List α) (f : α → ℕ) (u : ℕ)
+theorem sumMap_le {α : Type*} (l : List α) (f : α → ℕ) (u : ℕ)
     (h : ∀ a ∈ l, f a ≤ u) : (l.map f).sum ≤ l.length * u := by
   induction l with
   | nil => simp
@@ -263,7 +380,7 @@ private theorem sumMap_le {α : Type*} (l : List α) (f : α → ℕ) (u : ℕ)
     simpa only [List.map_cons, List.sum_cons, List.length_cons, Nat.succ_mul, Nat.add_comm] using
       Nat.add_le_add (h a List.mem_cons_self) (ih (fun b hb => h b (List.mem_cons_of_mem _ hb)))
 
-private theorem batches_length_le (l : List Batch) (h : ∀ b ∈ l, 0 < b.used) :
+theorem batches_length_le (l : List Batch) (h : ∀ b ∈ l, 0 < b.used) :
     l.length ≤ (l.map Batch.used).sum := by
   induction l with
   | nil => simp
@@ -387,90 +504,6 @@ theorem batch_operand_bounds {p : List α} (P : Snapshot p) {q n B : ℕ} (hq : 
     · have h₀ : (3:ℕ)^(g*k) ≤ (2^2)^(g*k) := Nat.pow_le_pow_left (by decide) _
       rw [← pow_mul] at h₀
       exact h₀.trans_lt (Nat.pow_lt_pow_right (by decide : 1 < 2) (by omega))
-
-theorem arrayStageOps_le {q n B : ℕ} (hq : 0 < q) (hn : 0 < n) {p : List α} {t : State α}
-    (hc : onlineCore p = some t) (hp : p.length ≤ n)
-    (hB : ∀ a ∈ p, ∀ b ∈ p, (d a b).width ≤ B) :
-    arrayStageOps d (7*q) (binaryGrowth n q) B p t (arrayState q n p) ≤ stagePolynomial q n B := by
-  let a := arrayState q n p
-  let g := 7*q
-  let s := binaryGrowth n q
-  let H := depthLimit q n
-  let W := bandWidth n B
-  let L := ascentLimit g B H (2*W+1)
-  have hv : a.Valid g s q p := by
-    rw [show s = epochGrowth n q from binaryGrowth_eq hn hq]
-    exact arrayState_valid hq hn hp
-  obtain ⟨hw,hj⟩ := guideBand_abs d hval hden hc B hB n hp
-  have hb (b : Batch) (hb : b ∈ a.batches) : b.number ≤ q := (hv.schedule.2.1 b hb).2.1
-  have hdepth (b : Batch) (hm : b ∈ a.batches) := batchDepth_limit hn hq (hb b hm)
-  have hnum : a.batches.length ≤ n := by
-    have he := hv.size
-    have h := batches_length_le a.batches (fun b hm => (hv.schedule.2.1 b hm).2.2.1)
-    omega
-  have hsum : (a.batches.map fun b => reservationOps g b.number
-      (binaryDepth g (b.capacity s))).sum ≤ n*reservationOps g q H := by
-    refine (sumMap_le _ _ _ (fun b hm => ?_)).trans (Nat.mul_le_mul_right _ hnum)
-    unfold reservationOps
-    gcongr
-    · exact hb _ hm
-    · exact hdepth _ hm
-  have hread : (a.batches.head?.map (binaryBatchOps d g s B p t)).getD 0 ≤
-      128*(n+1)^2*(L+1) + (H+1)*Routing.layerOps n (routeParentOps n g) (routeBinOps n g L) := by
-    cases he : a.batches with
-    | nil => simp
-    | cons b r =>
-      have hm : b ∈ a.batches := he ▸ List.mem_cons_self
-      have he' : guideBand p = some b.level := by rw [hv.level,he]; rfl
-      exact binaryBatchOps_le d g s B p t b n H (2*W+1) hp (hdepth b hm) (hj _ he')
-  change 64*((distanceCycle d t.tour).width+1)^2 + 64*(p.length+1)^2 + 4*_ + _ ≤
-    64*(W+1)^2 + 64*(n+1)^2 + 4*_ + _
-  gcongr
-
-/-- A complete pass charges the guide and the array work on the same prefixes.
-The history and guide state in each charge equal the state used by `binaryStream`
-(`binaryStream_eq`); this definition does not charge a separate recomputation
-of each prefix. -/
-noncomputable def arrayPrefixWork (q n B : ℕ) (xs : List α) : ℕ :=
-  let g := 7*q
-  let s := binaryGrowth n q
-  prefixWork xs B + wordCells (wordLimit q n B) *
-    (16*(q+1)*(n+1) + ∑ i : Fin xs.length,
-      let p := xs.take (i.val+1)
-      (onlineCore p).elim 0 fun t => arrayStageOps d g s B p t (arrayState q n p))
-
-def arrayPolynomial (q n B : ℕ) : ℕ :=
-  n * updatePolynomial n B + wordCells (wordLimit q n B) *
-    (16*(q+1)*(n+1) + n * stagePolynomial q n B)
-
-theorem arrayPrefixWork_polynomial {q n B : ℕ} (hq : 0 < q) (hn : 0 < n) {xs : List α}
-    (hlen : xs.length ≤ n) (hB : ∀ a ∈ xs, ∀ b ∈ xs, (d a b).width ≤ B) :
-    arrayPrefixWork d q n B xs ≤ arrayPolynomial q n B := by
-  have hGuide := (actual_prefix_work_polynomial xs B).trans
-    (show xs.length * updatePolynomial xs.length B ≤ n * updatePolynomial n B by
-      unfold updatePolynomial; gcongr)
-  have hcore (i : Fin xs.length) :
-      let p := xs.take (i.val+1)
-      (onlineCore p).elim 0 (fun t => arrayStageOps d (7*q) (binaryGrowth n q) B p t (arrayState q n p))
-        ≤ stagePolynomial q n B := by
-    dsimp only
-    let p := xs.take (i.val+1)
-    have hp : p.length ≤ n := (by simp [p,List.length_take] : p.length ≤ xs.length).trans hlen
-    change (onlineCore p).elim 0 _ ≤ _
-    cases he : onlineCore p with
-    | none => exact Nat.zero_le _
-    | some t =>
-      exact arrayStageOps_le d hval hden hq hn he hp (fun a ha b hb =>
-        hB a ((List.take_sublist ..).subset ha) b ((List.take_sublist ..).subset hb))
-  have hSum : (∑ i : Fin xs.length,
-      (onlineCore (xs.take (i.val+1))).elim 0 (fun t =>
-        arrayStageOps d (7*q) (binaryGrowth n q) B (xs.take (i.val+1)) t (arrayState q n (xs.take (i.val+1)))))
-      ≤ n * stagePolynomial q n B := calc
-    _ ≤ ∑ _ : Fin xs.length, stagePolynomial q n B := sum_le_sum fun i _ => hcore i
-    _ = xs.length * stagePolynomial q n B := by simp
-    _ ≤ _ := Nat.mul_le_mul_right _ hlen
-  unfold arrayPrefixWork arrayPolynomial
-  exact Nat.add_le_add hGuide (Nat.mul_le_mul_left _ (Nat.add_le_add_left hSum _))
 
 end Polynomial
 

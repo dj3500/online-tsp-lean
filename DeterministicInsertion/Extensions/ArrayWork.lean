@@ -2,7 +2,9 @@ module
 
 public import DeterministicInsertion.Extensions.ArrayExecutable
 
-/-! Resource bounds for the loops and integer words of the executable array allocator. -/
+/-! Resource bounds for the loops and integer words of the executable array allocator: the widths
+of sums of distances and of slot fractions, schoolbook long division (`divideWord`, priced by
+`divCells`), and the lengths and addresses of the layers of a routing. -/
 
 @[expose] public section
 
@@ -116,6 +118,13 @@ def divideWord (d : ℕ) : ℕ → ℕ → ℕ × ℕ
     let s := 2*r + a%2
     if d ≤ s then (2*q+1,s-d) else (2*q,s)
 
+/-- The cells of the long division `divideWord d k a` of a dividend of `k` bits by a divisor of
+at most `w` bits: each of its `k` steps halves the dividend and takes its last bit, doubles the
+partial remainder and adds that bit, compares the result with the divisor and possibly subtracts
+it, and doubles the partial quotient and adds a bit, eight passes over words of at most
+`max w k + 2` bits. -/
+def divCells (w k : ℕ) : ℕ := 8 * k * (max w k + 2)
+
 theorem divideWord_eq {a d k : ℕ} (ha : a < 2^k) (hd : 0 < d) :
     divideWord d k a = (a/d,a%d) := by
   induction k generalizing a with
@@ -214,31 +223,6 @@ theorem cells_address_le (i h : ℕ) (l : List (CopyId V)) (n : ℕ)
       _ ≤ _ := by
         rw [pow_succ, ← Nat.mul_assoc]
         exact Nat.mul_le_mul_right _ hco
-
-/-- In the scan model one layer forms its tickets twice, deduplicates parents,
-and finds each ticket's coarse cell. `parent` and `bin` are costs of callbacks in
-word operations; a history of length at most `m` needs at most three passes for
-preferred slots, each with a scan-based deduplication. -/
-def layerOps (m parent bin : ℕ) : ℕ :=
-  32 * (m+1)^3 * (parent+bin+1)
-
-def cellsOps (i : ℕ) (parent bin : ℕ) : ℕ → List (CopyId V) → ℕ
-  | 0, l => l.length + 1
-  | h+1,l => layerOps l.length parent bin + cellsOps (i+1) parent bin h (C.parents i l)
-
-theorem cellsOps_le (i h parent bin : ℕ) (l : List (CopyId V)) (n : ℕ) (hn : l.length ≤ n) :
-    C.cellsOps i parent bin h l ≤ (h+1) * layerOps n parent bin := by
-  induction h generalizing i l with
-  | zero =>
-    simp only [cellsOps, Nat.zero_add, Nat.one_mul]
-    have ha : n+1 ≤ (n+1)^3 := by
-      simpa only [pow_one] using (pow_le_pow_right₀ (show 1 ≤ n+1 by omega) (by decide : 1 ≤ 3))
-    exact (Nat.add_le_add_right hn _).trans (ha.trans (by unfold layerOps; nlinarith))
-  | succ h ih =>
-    rw [cellsOps, Nat.add_mul, Nat.one_mul]
-    refine (Nat.add_le_add ?_ (ih (i+1) _ ((C.parents_length_le ..).trans hn))).trans_eq (Nat.add_comm ..)
-    unfold layerOps
-    gcongr
 
 end Routing
 

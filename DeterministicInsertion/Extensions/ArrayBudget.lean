@@ -119,8 +119,8 @@ theorem overflow_bound (g N : ℕ) {r L : ℝ}
   have hlhs := mul_le_mul_of_nonneg_left (hQ C.root C.root_mem) (C.positive C.root).le
   have hco : 0 ≤ overflowConstant g := by
     have hcd : 0 ≤ disorderConstant g := by
-      unfold disorderConstant badConstant exceptionalConstant
-      positivity [hF, ε_pos, chartConstant_pos 0]
+      unfold disorderConstant
+      positivity
     unfold overflowConstant
     linarith
   have hx := (hlhs.trans (hup.trans hc)).trans (mul_le_mul_of_nonneg_left hband₁.le hco)

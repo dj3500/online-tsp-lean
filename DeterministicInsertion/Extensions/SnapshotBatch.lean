@@ -41,51 +41,28 @@ theorem batchPlacements_sorted (g N : ℕ) (j : ℤ) (batch : List P.Request) :
 
 theorem batchPlacements_bound {g N : ℕ} (hg : 0 < g) (hN : 0 < N) (j : ℤ) (batch : List P.Request)
     (hb : batch.length ≤ N)
-    (hb₀ : scale j ≤ P.offline.length) (hb₁ : P.offline.length < scale (j+1))
+    (hb₀ : scale j ≤ guideLength xs) (hb₁ : guideLength xs < scale (j+1))
     {a : CopyId P.state.Node × ℕ} (ha : a ∈ P.batchPlacements g N j batch) :
     a.2 < rootCopyBound g * branchCount g ^ batchDepth g N := by
   let d := batchDepth g N
   let base := j - (g : ℤ) * d
-  let C := groupedRouting P.tree base g
-  let l := arrivalCopies P.tree base (batch.map P.site)
-  let T := P.embeddedTree
-  let F := P.offline.frame
-  let H := P.viewHom
-  have hview : C.Hom (groupedRouting T base g) id := H.grouped base g
-  have hcell := C.positions_cell l d P.tree.root ha
-  have hcell' := List.mem_map_of_mem (f := Routing.mapCell id) hcell
-  rw [← hview.cells_map] at hcell'
-  have hmap : l.map (CopyId.map id) = arrivalCopies T base (batch.map P.site) := by
-    rw [← arrivalCopies_map H, List.map_id]
-  rw [hmap] at hcell'
+  let T := P.tree
+  have hcell := (groupedRouting T base g).positions_cell (arrivalCopies T base (batch.map P.site))
+    d T.root ha
   have he : bandLevel base g d = j := by simp [base,bandLevel]
   have hd := (batchDepth_spec hg hN).1
-  obtain ⟨Z,hnet,hZ⟩ := P.offline.exceptional_nets
-  refine grouped_batch_cells T base g F (arrivalCopies T base (batch.map P.site)) d N hd hg
-    (arrivalCopies_nodup ..) (by simpa [arrivalCopies_length] using hb) (fun _ hx => arrivalCopies_at T base _ hx)
-    (fun p hp => ?_) (fun p => ?_) (fun p hp => ?_) (fun i hi => ?_) ?_ ?_ ?_ Z (fun i _ => hnet i)
-    (hZ _ (fun i hi => ?_)) hcell'
-  · rw [he] at hp
-    exact P.only_root_high hb₁ p hp
-  · exact P.offline.mem_sites.mpr ⟨_,P.vertex_mem p,rfl⟩
-  · rw [he]
-    have ht := P.only_root_high hb₁ p
-    by_contra! h
-    exact hp (ht (Or.inr h.le))
-  · exact (scale_strictMono.monotone ((mem_Icc.mp hi).2.trans_eq he)).trans hb₀
-  · rwa [he]
-  · rw [he, ← scale_succ]
-    exact hb₁
-  · rw [he]
-    exact guided_batch_bottom hg hN j
-  · exact (scale_strictMono.monotone ((mem_Icc.mp hi).2.trans_eq he)).trans hb₀
+  refine grouped_batch_cells T base g (arrivalCopies T base (batch.map P.site)) d N hd hg
+    (arrivalCopies_nodup ..) (by simpa [arrivalCopies_length] using hb)
+    (fun _ hx => arrivalCopies_at T base _ hx) (fun p hp => P.only_root_high hb₁ p (he ▸ hp))
+    P.guideNodes P.guideNodes_nodup P.guideNodes_all P.guideNodes_ordered P.guide_length.le
+    (by rwa [he]) (by rwa [he, ← scale_succ]) (by rw [he]; exact guided_batch_bottom hg hN j) hcell
 
 /-- The labels at a batch's occupied cells, in increasing cell order. -/
 noncomputable def batchRead (g N : ℕ) (j : ℤ) (batch : List P.Request) : List α :=
   (P.batchPlacements g N j batch).filterMap fun a => (batch[a.1.serial]?).map Subtype.val
 
 theorem batchRead_perm (g N : ℕ) (j : ℤ) (batch : List P.Request)
-    (hne : batch ≠ []) (hband : P.offline.length < scale (j+1)) :
+    (hne : batch ≠ []) (hband : guideLength xs < scale (j+1)) :
     (P.batchRead g N j batch).Perm (batch.map Subtype.val) := by
   let d := batchDepth g N
   let base := j - (g : ℤ) * d
@@ -121,39 +98,22 @@ theorem batchRead_perm (g N : ℕ) (j : ℤ) (batch : List P.Request)
   rw [he, ← show Subtype.val ∘ Prod.fst = (fun a : P.Request × ℕ => a.1.val) from rfl,
     ← List.map_map,List.zipIdx_map_fst]
 
-private theorem actual_guide_cost : listCycleLength (P.guideNodes.map P.embeddedTree.point) ≤
-    P.offline.frame.length := by
-  have h : P.guideNodes.map P.embeddedTree.point = P.state.tour.map (distanceVertex P.sites) := by
-    rw [← P.guideNodes_points,List.map_map]
-    rfl
-  rw [h,listCycleLength_map_isometricOn (distanceVertex P.sites) P.state.tour
-    (fun a ha _ _ => distanceVertex_eq P.sites (List.mem_toFinset.mpr ha))]
-  change listCycleLength P.state.tour ≤ P.offline.length
-  rw [P.offline_length, P.runs.tour,
-    listCycleLength_expand xs P.state.tour (fun _ hx => P.points.mp hx)]
-
+/-- Proposition prop:batch (One batch), part (b), for a batch of the actual guide. -/
 theorem batchRead_bound {g N : ℕ} (hg : 0 < g) (hN : 0 < N) (j : ℤ)
     (batch : List P.Request) (hne : batch ≠ []) (hb : batch.length ≤ N)
-    (hband₀ : scale j ≤ P.offline.length) (hband₁ : P.offline.length < scale (j+1))
-    {incoming : ℝ} (hinc : incoming ≤ P.offline.length / 2) :
-    incoming + linearLength (P.batchRead g N j batch) ≤ batchConstant g * P.offline.length := by
+    (hband₀ : scale j ≤ guideLength xs) (hband₁ : guideLength xs < scale (j+1))
+    {incoming : ℝ} (hinc : incoming ≤ guideLength xs / 2) :
+    incoming + linearLength (P.batchRead g N j batch) ≤ batchConstant g * guideLength xs := by
   let d := batchDepth g N
   let base := j - (g : ℤ) * d
-  let T := P.embeddedTree
-  let F := P.offline.frame
+  let T := P.tree
   let l := arrivalCopies T base (batch.map P.site)
   let C := groupedRouting T base g
   let read := C.positions l d T.root
   have he : bandLevel base g d = j := by simp [base,bandLevel]
   have hd := (batchDepth_spec hg hN).1
-  have hTop (p : P.state.Node) (hp : T.At (bandLevel base g d) p) : p = T.root := by
-    rw [he] at hp
-    exact P.only_root_high hband₁ p ((P.viewHom.at_iff _ _).mp hp)
-  have hbirth (p : P.state.Node) (hp : p ≠ T.root) : T.birth p ≤ bandLevel base g d := by
-    by_contra! h
-    exact hp (hTop p (Or.inr h.le))
-  have hsite (p : P.state.Node) : T.point p ∈ F.sites :=
-    P.offline.mem_sites.mpr ⟨_,P.vertex_mem p,rfl⟩
+  have hTop (p : P.state.Node) (hp : T.At (bandLevel base g d) p) : p = T.root :=
+    P.only_root_high hband₁ p (he ▸ hp)
   have hl : l ≠ [] := by
     intro h
     have h' := arrivalCopies_length T base (batch.map P.site)
@@ -163,73 +123,40 @@ theorem batchRead_bound {g N : ℕ} (hg : 0 < g) (hN : 0 < N) (j : ℤ)
   have hroot := grouped_top T base g (h := d) hl (fun _ hx => arrivalCopies_at T base _ hx) hTop
   have hperm := C.positions_perm l d T.root hroot (arrivalCopies_nodup ..)
     (grouped_overflow_pos T base g) (grouped_bin_bound T base g)
-  have hread : P.batchPlacements g N j batch = read := by
-    have hm := (P.viewHom.grouped base g).positions_map d P.tree.root
-      (arrivalCopies P.tree base (batch.map P.site))
-    rw [← arrivalCopies_map P.viewHom,List.map_id] at hm
-    rw [show (Routing.mapPosition (id : P.state.Node → P.state.Node)) = id from by
-      funext a
-      obtain ⟨⟨v,n⟩,k⟩ := a
-      rfl, List.map_id] at hm
-    exact hm.symm
   let actual (q : CopyId P.state.Node) := ((batch[q.serial]?).map Subtype.val).getD P.state.first
   have horigin (q : CopyId P.state.Node) (hq : q ∈ l) :
-      ∃ (x : P.Request), batch[q.serial]? = some x ∧
-        q.node = bottomRepresentative T base (P.site x) ∧ actual q ∈ P.sites := by
+      ∃ (x : P.Request), batch[q.serial]? = some x ∧ q.node = bottomRepresentative T base (P.site x) := by
     obtain ⟨p,hp,hn⟩ := arrivalCopies_origin T base (batch.map P.site) hq
     rw [List.getElem?_map] at hp
     cases he : batch[q.serial]? with
     | none => simp [he] at hp
     | some x =>
       have h := Option.some.inj (show some (P.site x) = some p by simpa [he] using hp)
-      refine ⟨x,rfl,h.symm ▸ hn,?_⟩
-      change ((batch[q.serial]?).map Subtype.val).getD P.state.first ∈ P.sites
-      rw [he,Option.map_some,Option.getD_some]
-      exact List.mem_toFinset.mpr (P.points.mpr x.2)
-  have hphys {a : CopyId P.state.Node × ℕ} (ha : a ∈ read) : a.1 ∈ l :=
-    hperm.mem_iff.mp (List.mem_map_of_mem ha)
-  have hread' : P.batchRead g N j batch = read.map (fun q => actual q.1) := by
-    rw [batchRead,hread,← List.filterMap_eq_map']
+      exact ⟨x,rfl,h.symm ▸ hn⟩
+  have hread : P.batchRead g N j batch = read.map (fun q => actual q.1) := by
+    rw [batchRead,← List.filterMap_eq_map']
     apply List.filterMap_congr
     intro a ha
-    obtain ⟨x,he,_,_⟩ := horigin a.1 (hphys ha)
+    obtain ⟨x,he,_⟩ := horigin a.1 (hperm.mem_iff.mp (List.mem_map_of_mem ha))
     simp [actual,he]
-  let req := fun q => distanceVertex P.sites (actual q)
   have hclose (q : CopyId P.state.Node) (hq : q ∈ l) :
-      dist (req q) (T.point q.node) ≤ 3 * scale base := by
-    obtain ⟨x,he,hq',hS⟩ := horigin q hq
-    have h : actual q = P.tree.point (P.site x) := by rw [P.site_point]; simp [actual,he]
-    change dist (distanceVertex P.sites (actual q)) (distanceVertex P.sites (P.tree.point q.node)) ≤ _
-    rw [distanceVertex_eq _ hS,h,hq']
-    rw [show bottomRepresentative T base (P.site x) = bottomRepresentative P.tree base (P.site x) by
-      change T.ancestor (min (P.tree.birth (P.site x)) base) base (P.site x) = _
-      exact P.viewHom.ancestor ..]
-    exact bottomRepresentative_close P.tree base _
-  obtain ⟨Z,hnet,hZ⟩ := P.offline.exceptional_nets
-  have hsc (i : ℤ) (hi : i ∈ Finset.Icc base (bandLevel base g d)) : scale i ≤ F.length :=
-    (scale_strictMono.monotone ((mem_Icc.mp hi).2.trans_eq he)).trans hband₀
-  have hc := grouped_batch_path_cost F T base g d N hg hd l hl (arrivalCopies_nodup ..)
+      dist (actual q) (T.point q.node) ≤ 3 * scale base := by
+    obtain ⟨x,he,hq'⟩ := horigin q hq
+    have h : actual q = T.point (P.site x) := by rw [P.site_point]; simp [actual,he]
+    rw [h,hq']
+    exact bottomRepresentative_close T base _
+  have hc := grouped_batch_path_cost T base g d N hg hd l hl (arrivalCopies_nodup ..)
     (by simpa [l,arrivalCopies_length] using hb) (fun _ ha => arrivalCopies_at T base _ ha)
-    hTop hbirth hsite hsc (by rwa [he]) (by rwa [he,← scale_succ]) (by rw [he]; exact guided_batch_bottom hg hN j)
-    Z (fun i _ => hnet i) (hZ _ hsc) P.guideNodes P.guideNodes_nodup P.guideNodes_all P.guideNodes_ordered
-    P.actual_guide_cost req hclose hinc
-  have hlen : linearLength (read.map (fun a => req a.1)) = linearLength (P.batchRead g N j batch) := by
-    rw [hread']
-    change linearLength (read.map ((distanceVertex P.sites) ∘ fun q => actual q.1)) = _
-    rw [← List.map_map]
-    apply linearLength_map_isometricOn
-    intro a ha b hb
-    obtain ⟨q,hq,rfl⟩ := List.mem_map.mp ha
-    obtain ⟨_,_,_,hS⟩ := horigin q.1 (hphys hq)
-    exact distanceVertex_eq _ hS
-  change incoming + linearLength (read.map (fun a => req a.1)) ≤ _ at hc
-  rwa [hlen] at hc
+    hTop P.guideNodes P.guideNodes_nodup P.guideNodes_all P.guideNodes_ordered P.guide_length.le
+    (by rwa [he]) (by rwa [he,← scale_succ]) (by rw [he]; exact guided_batch_bottom hg hN j)
+    actual hclose hinc
+  rwa [hread]
 
 /-- An existing batch cell keeps its number after the guide and the batch grow. -/
 theorem batchPlacements_extend {ys : List α} (Q : Snapshot ys) (h : xs <+: ys)
     (g N : ℕ) (j : ℤ) {batch : List P.Request} {more : List Q.Request}
     (hb : batch.map (fun x => (⟨x.1,h.sublist.subset x.2⟩ : Q.Request)) <+: more)
-    (hb₁ : Q.offline.length < scale (j+1))
+    (hb₁ : guideLength ys < scale (j+1))
     {a : CopyId P.state.Node × ℕ} (ha : a ∈ P.batchPlacements g N j batch) :
     (a.1.map (onlineCore_extends h P.core Q.core).node,a.2) ∈ Q.batchPlacements g N j more := by
   let d := batchDepth g N

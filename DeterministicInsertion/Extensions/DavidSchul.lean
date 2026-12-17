@@ -148,7 +148,8 @@ section Hausdorff
 
 variable [MeasurableSpace Y] [BorelSpace Y]
 
-/-- Lemma E3.3, for a finite selection of center/scale pairs. -/
+/-- Lemma `lem:beta-level` (balls with large `β`-numbers), for a finite selection of
+center/scale pairs. -/
 theorem beta_level_weight (hY : IsPreconnected (univ : Set Y)) (hH : μH[1] (univ : Set Y) ≠ ⊤)
     {A : ℝ} (hA : 1 ≤ A) (X : ℤ → Set Y)
     (hsep : ∀ i, (X i).Pairwise fun z w => (2 : ℝ) ^ (-i) ≤ dist z w)
@@ -413,7 +414,7 @@ end Hausdorff
 
 universe u
 
-/-- **Theorem 1.4 of the paper: the David–Schul estimate without doubling.** For all `A ≥ 1` and
+/-- **Theorem `thm:ds` of the paper: the David–Schul estimate without doubling.** For all `A ≥ 1` and
 `p > 2` there is a constant `C > 0`, depending only on `A` and `p`, such that for every connected
 metric space `Y` and all families `X i` of points with dyadic separation the sum of
 `β∞(B(z, A 2^(-i))) ^ p * A 2^(-i)` over all `i` and `z ∈ X i` is at most `C` times the

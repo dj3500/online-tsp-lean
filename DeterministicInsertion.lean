@@ -4,3 +4,10 @@ public import DeterministicInsertion.AdaptiveBinary
 public import DeterministicInsertion.Equivariance
 public import DeterministicInsertion.Extensions
 public import DeterministicInsertion.LowerBound
+public import DeterministicInsertion.PathVersion
+public import DeterministicInsertion.SteinerTree
+public import DeterministicInsertion.PathTree
+public import DeterministicInsertion.OnlineSteiner
+public import DeterministicInsertion.Line
+public import DeterministicInsertion.ConstantValues
+public import DeterministicInsertion.UnitResult

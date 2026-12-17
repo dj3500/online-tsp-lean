@@ -2,3 +2,6 @@ module
 
 public import DeterministicInsertion.Extensions.DavidSchul
 public import DeterministicInsertion.Extensions.ArrayResult
+public import DeterministicInsertion.Extensions.LinftyNets
+public import DeterministicInsertion.Extensions.BilateralFlatness
+public import DeterministicInsertion.Extensions.ConstantGrowth

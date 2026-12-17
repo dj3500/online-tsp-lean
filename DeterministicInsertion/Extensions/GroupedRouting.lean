@@ -104,32 +104,19 @@ theorem grouped_top {h : ℕ} {l : List (CopyId V)} (hl : l ≠ [])
 
 variable [Fintype V]
 
+/-- `W_dis ≤ K_dis L`: Lemma lem:disorder (Disordered groups) applied to the levels
+`J_1, …, J_h` of the layers of a batch. -/
 theorem grouped_disorder_budget
-    (F : TourFrame Y) (l : List (CopyId V)) (h : ℕ) (hh : 0 < h) (hg : 0 < g)
+    (l : List (CopyId V)) (h : ℕ) (hh : 0 < h) (hg : 0 < g)
     (hbottom : ∀ a ∈ l, T.At base a.node)
     (hroot : (groupedRouting T base g).active l h = {T.root})
-    (hsite : ∀ p, T.point p ∈ F.sites)
-    (htop : ∀ p, p ≠ T.root → T.birth p ≤ bandLevel base g h)
-    (hsc : ∀ j ∈ Finset.Icc base (bandLevel base g h), scale j ≤ F.length)
-    (Z : ℤ → Finset Y)
-    (hnet : ∀ j ∈ Finset.Icc base (bandLevel base g h), ∀ z ∈ F.sites, ¬ F.Regular z j →
-      ∃ a ∈ Z j, dist a z ≤ 4096 * scale j)
-    (hZ : ∑ j ∈ Finset.Icc base (bandLevel base g h), scale j * (Z j).card ≤ exceptionalConstant * F.length) :
+    (guide : List V) (hgN : guide.Nodup) (hall : ∀ p, p ∈ guide)
+    (hgOrder : guide.Pairwise fun a b => T.key a ≤ T.key b)
+    {L : ℝ} (hL : listCycleLength (guide.map T.point) ≤ L) :
     ((groupedRouting T base g).copyBudget l h g base hh T.root hroot
-      (fun p => BlockOrdered T g (bandLevel base g p.1) p.2)).disorderWeight ≤ disorderConstant g * F.length := by
+      (fun p => BlockOrdered T g (bandLevel base g p.1) p.2)).disorderWeight ≤ disorderConstant g * L := by
   let C := groupedRouting T base g
   let J := (Finset.Icc 1 h).image (bandLevel base g)
-  have hm (i : ℕ) (hi : i ∈ Finset.Icc 1 h) :
-      base ≤ bandLevel base g i - g ∧ bandLevel base g i ≤ bandLevel base g h := by
-    obtain ⟨hi₀,hih⟩ := Finset.mem_Icc.mp hi
-    rw [bandLevel_sub base g hi₀]
-    unfold bandLevel
-    have h := mul_le_mul_of_nonneg_left (show (i : ℤ) ≤ h by exact_mod_cast hih) (Int.natCast_nonneg g)
-    exact ⟨le_add_of_nonneg_right (by positivity), add_le_add (le_refl _) h⟩
-  have hJi : ∀ j ∈ J, base ≤ j - (g : ℤ) ∧ j ≤ bandLevel base g h := by
-    intro j hj
-    obtain ⟨i,hi,rfl⟩ := Finset.mem_image.mp hj
-    exact hm i hi
   have hJdis : (↑J : Set ℤ).PairwiseDisjoint (fun j => Finset.Ioc (j - (g : ℤ)) j) := by
     intro j hj k hk hne
     obtain ⟨i,hi,rfl⟩ := Finset.mem_image.mp hj
@@ -148,7 +135,7 @@ theorem grouped_disorder_budget
       exact (not_lt_of_ge (hxi.2.trans (hm (by omega : i ≤ v - 1)))) hxv.1
     · rw [bandLevel_sub _ _ (Finset.mem_Icc.mp hi).1] at hxi
       exact (not_lt_of_ge (hxv.2.trans (hm (by omega : v ≤ i - 1)))) hxi.1
-  have hd := disordered_weight F T g hg base (bandLevel base g h) J hJi hJdis hsite htop hsc Z hnet hZ
+  have hd := disordered_weight T g guide hgN hall hgOrder hL J hJdis
   rw [Finset.sum_image (bandLevel_injective base hg).injOn] at hd
   refine le_trans ?_ hd
   unfold Routing.copyBudget CopyBudget.disorderWeight Routing.internal
@@ -193,20 +180,16 @@ theorem grouped_disorder_budget
   rw [← Finset.mul_sum]
   exact mul_le_mul_of_nonneg_left (by exact_mod_cast hc) (scale_pos j).le
 
-theorem grouped_batch_cells (F : TourFrame Y) (l : List (CopyId V)) (h N : ℕ) (hh : 0 < h) (hg : 0 < g)
+theorem grouped_batch_cells (l : List (CopyId V)) (h N : ℕ) (hh : 0 < h) (hg : 0 < g)
     (hn : l.Nodup) (hle : l.length ≤ N)
     (hbottom : ∀ a ∈ l, T.At base a.node)
     (hTop : ∀ p, T.At (bandLevel base g h) p → p = T.root)
-    (hsite : ∀ p, T.point p ∈ F.sites)
-    (htop : ∀ p, p ≠ T.root → T.birth p ≤ bandLevel base g h)
-    (hsc : ∀ j ∈ Finset.Icc base (bandLevel base g h), scale j ≤ F.length)
-    (hband₀ : scale (bandLevel base g h) ≤ F.length)
-    (hband₁ : F.length < (3 / 2) * scale (bandLevel base g h))
+    (guide : List V) (hgN : guide.Nodup) (hall : ∀ p, p ∈ guide)
+    (hgOrder : guide.Pairwise fun a b => T.key a ≤ T.key b)
+    {L : ℝ} (hL : listCycleLength (guide.map T.point) ≤ L)
+    (hband₀ : scale (bandLevel base g h) ≤ L)
+    (hband₁ : L < (3 / 2) * scale (bandLevel base g h))
     (hfloor : N * scale base ≤ scale (bandLevel base g h))
-    (Z : ℤ → Finset Y)
-    (hnet : ∀ j ∈ Finset.Icc base (bandLevel base g h), ∀ z ∈ F.sites, ¬ F.Regular z j →
-      ∃ a ∈ Z j, dist a z ≤ 4096 * scale j)
-    (hZ : ∑ j ∈ Finset.Icc base (bandLevel base g h), scale j * (Z j).card ≤ exceptionalConstant * F.length)
     {x : CopyId V} {n : ℕ} (hx : (x, some n) ∈ (groupedRouting T base g).cells 0 h l) :
     n < rootCopyBound g * branchCount g ^ h := by
   let C := groupedRouting T base g
@@ -245,7 +228,7 @@ theorem grouped_batch_cells (F : TourFrame Y) (l : List (CopyId V)) (h N : ℕ) 
     · exact (ne_of_lt (ho _ _ haB hbB h) he).elim
     · exact T.key_inj h
     · exact (ne_of_lt (ho _ _ hbB haB h) he.symm).elim
-  have hD := grouped_disorder_budget T base g F l h hh hg hbottom hroot hsite htop hsc Z hnet hZ
+  have hD := grouped_disorder_budget T base g l h hh hg hbottom hroot guide hgN hall hgOrder hL
   obtain ⟨_,hr⟩ := C.forest_overflow l hh hn T.root hroot ordered rfl (grouped_bin_bound T base g)
     hord hle hband₀ hband₁ hfloor hD
   have hQ : 0 < C.overflow := by

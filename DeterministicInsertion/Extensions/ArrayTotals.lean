@@ -107,8 +107,8 @@ theorem scheduled_path_estimate {g q : ℕ} {top : ℤ} (B : Finset Batch) (cost
     (hband : scale top ≤ listCycleLength (onlineTour xs)) :
     ∑ b ∈ B, cost b ≤ 9 * q * batchConstant g * competitiveConstant * linearLength t := by
   have hK : 0 ≤ batchConstant g := by
-    unfold batchConstant overflowConstant disorderConstant badConstant exceptionalConstant
-    positivity [chartConstant_pos 0, ε_pos, scale_pos (g : ℤ)]
+    unfold batchConstant overflowConstant disorderConstant
+    positivity [scale_pos (g : ℤ)]
   have he := epoch_length_sum B q top hs hq hinj
   have hguide := onlineTour_competitive ht
   have hopt := cycle_le_twice_linearLength t

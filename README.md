@@ -1,6 +1,6 @@
 # A Constant-Competitive Algorithm for Online Metric TSP: Lean formalization
 
-This repository contains a Lean 4 formalization of the main results of the manuscript
+This repository contains a Lean 4 formalization of all results of the paper
 
 > Jakub Tarnawski. *A Constant-Competitive Algorithm for Online Metric TSP.*
 
@@ -12,16 +12,20 @@ this problem (Theorem 1.1). It is deterministic, runs in polynomial time, and ke
 its tour within a constant factor of the length of a shortest tour after every
 arrival, in every metric space. The paper also shows that a constant competitive
 ratio is possible in the array model with `n^(1+δ)` cells, for every fixed `δ > 0`
-(Theorem 1.2), and it proves a conjecture of David and Schul: their bound on sums of
-`β`-numbers of connected metric spaces holds without the doubling assumption
-(Theorem 1.4). Finally, it shows that no online algorithm, not even a randomized one,
-is better than `2`-competitive (Theorem 13.2).
+(Theorem 1.2), and that `n^(1+o(1))` cells do not suffice, not even for randomized
+algorithms (Theorem 7.3). It proves a conjecture of David and Schul: their bound on sums
+of `β`-numbers of connected metric spaces holds without the doubling assumption
+(Theorem 1.4), and so do two of their corollaries (Corollaries 6.11 and 6.13). Finally,
+it shows that no online algorithm, not even a randomized one, is better than
+`2`-competitive (Theorem 7.2).
 
-The formalization covers the algorithms, the complete proofs of Theorems 1.1, 1.2,
-1.4, and 13.2 with the same constants as in the paper, repeated requests, and polynomial
-bounds on the number of bit operations of exact-arithmetic implementations of both
-algorithms. The paper follows the formal proofs closely; its Appendix A describes the
-formalization. Section, lemma, and theorem numbers below refer to the current version
+The formalization covers all results of the paper, with the same constants: the
+algorithms and the complete proofs of all theorems, propositions, lemmas, and
+corollaries, including repeated requests; the mathematical claims made in remarks; and
+bounds on the running time of implementations of both algorithms, in bit operations with
+exact rational arithmetic and, for the algorithm of Theorem 1.1, in the unit-cost model.
+The paper follows the formal proofs closely; its Appendix A describes the formalization.
+Section, lemma, and theorem numbers below refer to the current version
 of the paper.
 
 ## Building
@@ -38,8 +42,8 @@ lake build
 The library entry point is [DeterministicInsertion.lean](./DeterministicInsertion.lean),
 and its declarations are in the namespace `DeterministicInsertion`. The files
 [Challenge.lean](./Challenge.lean) and [Solution.lean](./Solution.lean) state and prove
-the four main results in the namespace `OnlineTSP` (see below). Apart from the deliberate placeholder in
-[Challenge.lean](./Challenge.lean), it contains no `sorry`; it declares no axioms and
+the main results in the namespace `OnlineTSP` (see below). Apart from the deliberate placeholders in
+[Challenge.lean](./Challenge.lean), the project contains no `sorry`; it declares no axioms and
 does not use `native_decide`. To list the axioms that the main theorems depend on,
 compile a file containing
 
@@ -49,6 +53,11 @@ import DeterministicInsertion
 #print axioms DeterministicInsertion.Extension.polynomial_array_online_tsp
 #print axioms DeterministicInsertion.Extension.david_schul_explicit
 #print axioms DeterministicInsertion.LowerBound.randomized_lower_bound
+#print axioms DeterministicInsertion.LowerBound.randomized_array_space_lower_bound
+#print axioms DeterministicInsertion.deterministic_online_metric_tsp_unit_cost
+#print axioms DeterministicInsertion.online_steiner_tree_one_swap
+#print axioms DeterministicInsertion.Extension.bilateral_flatness_without_doubling
+#print axioms DeterministicInsertion.Extension.ell_infty_nets_without_doubling
 ```
 
 with `lake env lean <file>`. The output lists only the standard axioms `propext`,
@@ -132,7 +141,7 @@ theorem david_schul_without_doubling {A p : ℝ} (hA : 1 ≤ A) (hp : 2 < p) :
             ENNReal.ofReal C * μH[1] (Set.univ : Set Y)
 ```
 
-Theorem 13.2 is stated in two forms. A randomized online algorithm is a probability
+Theorem 7.2 is stated in two forms. A randomized online algorithm is a probability
 distribution over deterministic online algorithms: a probability space `(Ω, μ)` and, for
 every outcome `ω`, a function `A ω` with the properties 1–3 of the first theorem, such that
 the length of the tour of `A ω` on every input is a measurable function of `ω`. The input
@@ -180,12 +189,40 @@ theorem no_randomized_competitive_below_two {C : ℝ} (hC : C < 2)
       C * tourLength t < ∫ ω, tourLength (A ω xs) ∂μ
 ```
 
-[Solution.lean](./Solution.lean) proves the five statements from the development, with
+The sixth theorem is Theorem 7.3: in the array model, not even a randomized algorithm is
+`c`-competitive with `n ^ (1 + 1 / (32 c + 3))` cells, already for requests on the real line.
+A randomized algorithm in the array model for the horizon `n` is a probability space `(Ω, μ)`
+and, for every outcome `ω`, a function `A ω` from the requests received so far to the contents
+of the array, with the first two properties of the second theorem (one write per arrival;
+distinct cells in increasing order, every request stored once), with the cell bound
+`n ^ (1 + 1 / (32 c + 3))`, such that the contents of the array on every input are a random
+variable. The bad input has at most `n - 2` requests, all in `[0, 1]`, so the requests `0` and
+`1` can still arrive after it; hence knowing the optimum of the whole input in advance does not
+help when every prefix is compared with its own optimum:
+
+```lean
+theorem randomized_array_space_lower_bound {c : ℝ} (hc : 1 ≤ c) :
+    ∃ n₀ : ℕ, ∀ n ≥ n₀,
+      ∀ {Ω : Type v} [MeasurableSpace Ω] (μ : Measure Ω) [IsProbabilityMeasure μ]
+        (A : Ω → List ℝ → List (ℕ × ℝ)),
+        (∀ (ω : Ω) (xs : List ℝ) (x : ℝ), xs.length < n →
+          ∃ k : ℕ, k ∉ (A ω xs).map Prod.fst ∧ (A ω (xs ++ [x])).Perm ((k, x) :: A ω xs)) →
+        (∀ (ω : Ω) (xs : List ℝ), xs.length ≤ n →
+          (A ω xs).Pairwise (fun a b => a.1 < b.1) ∧
+          (∀ a ∈ A ω xs, (a.1 : ℝ) < (n : ℝ) ^ (1 + 1 / (32 * c + 3))) ∧
+          ((A ω xs).map Prod.snd).Perm xs) →
+        (∀ (xs : List ℝ) (L : List (ℕ × ℝ)), MeasurableSet {ω | A ω xs = L}) →
+        ∃ xs t : List ℝ, xs.length + 2 ≤ n ∧ (∀ x ∈ xs, 0 ≤ x ∧ x ≤ 1) ∧ t.Perm xs ∧
+          c * linearLength t < ∫ ω, linearLength ((A ω xs).map Prod.snd) ∂μ
+```
+
+[Solution.lean](./Solution.lean) proves the six statements from the development, with
 the same definitions. For the first, the algorithm is `onlineTour`, and property 3 is
 `onlineTour_map` in [Equivariance.lean](./DeterministicInsertion/Equivariance.lean).
 For the second, the algorithm is `Extension.arrayLayout q` for an integer `q` with
 `3 / q ≤ δ`; for the third, the constant is `Extension.davidSchulConstant`. The fourth and
-fifth are `LowerBound.randomized_lower_bound` and `LowerBound.no_randomized_competitive_below_two`. The file
+fifth are `LowerBound.randomized_lower_bound` and `LowerBound.no_randomized_competitive_below_two`,
+and the sixth is `LowerBound.randomized_array_space_lower_bound`. The file
 [comparator.json](./comparator.json) configures Lean's comparator, which checks that
 `Solution` proves exactly the statements in `Challenge`, using only the axioms
 `propext`, `Classical.choice`, and `Quot.sound`:
@@ -239,34 +276,49 @@ receiving the requests `xs`, in this order. The five conjuncts state the followi
    operations on the first `t` requests, in the schoolbook cost model of
    [BitCost.lean](./DeterministicInsertion/BitCost.lean). The polynomial
    `updatePolynomial t B = O(t^3 + t B^4)` also bounds the cost of every single
-   insertion (`updateWork_polynomial`). This bounds the bit operations of the
-   implemented rule; it is not a claim about the running time of compiled Lean code.
+   insertion (`updateWork_polynomial`). The count `adaptivePrefixWork` follows the
+   code of `adaptiveBinaryStep`: arrival `i` is charged at `pairWidth`, the largest
+   bit width of a distance between the requests received so far (the side rule
+   compares a new distance with a stored one), and `step_operands` proves that every
+   operand fits this width. The count includes the key comparisons and writing out
+   the tour. This bounds the bit operations of the implemented rule; it is not a
+   claim about the running time of compiled Lean code.
 
 The constant is `competitiveConstant` in
 [Competitive.lean](./DeterministicInsertion/Competitive.lean). It is defined exactly
-as the constant `C` of Theorem 9.4 of the paper:
+as the constant `C` of Theorem 4.42 of the paper:
 
 - `exceptionalConstant` = `3 + 18903 / ε`,
 - `sourceConstant` = `(5/2) * exceptionalConstant + 18 + 24 * (30 + 8193 * exceptionalConstant)`,
 - `competitiveConstant` = `1200 * (30 + 10001 * sourceConstant) + 1/2`,
 
 where `ε = 10^-8` (defined in [Passages.lean](./DeterministicInsertion/Passages.lean)).
-Numerically, `C < 4.47 * 10^24`.
+Numerically, `C < 4.47 * 10^24` (`competitiveConstant_lt` in
+[ConstantValues.lean](./DeterministicInsertion/ConstantValues.lean), with the other values of
+Table 1 of the paper).
 
 Other useful entry points:
 
 - `deterministic_insertion_competitive` in [Result.lean](./DeterministicInsertion/Result.lean):
   the competitive bound for the state of the algorithm on distinct requests
-  (Theorem 9.4 of the paper).
+  (Theorem 4.42 of the paper).
 - `onlineTour_legal`, `onlineTour_perm`, and `onlineTour_competitive` in
   [Online.lean](./DeterministicInsertion/Online.lean): legal insertions, preservation
   of the requests, and the competitive bound for every prefix of the requests,
-  including repeated requests (Theorem 1.1 and Section 10 of the paper).
+  including repeated requests (Theorem 1.1 and Section 4.7 of the paper).
 - `onlineTour_map` in [Equivariance.lean](./DeterministicInsertion/Equivariance.lean):
   the tour depends only on the distances between the requests.
 - `adaptiveBinaryTour_eq` and `adaptive_prefix_work_polynomial` in
   [AdaptiveBinary.lean](./DeterministicInsertion/AdaptiveBinary.lean): the exact
-  implementation and its bit-operation bound (Section 10 of the paper).
+  implementation and its bit-operation bound (Section 4.7 of the paper).
+- `deterministic_online_metric_tsp_unit_cost` in
+  [UnitResult.lean](./DeterministicInsertion/UnitResult.lean): an implementation with lists
+  of children computes the same tours with at most `58 i` unit operations for the `i`-th
+  request (Section 4.7 of the paper).
+- `deterministic_online_metric_tsp_path` in
+  [PathVersion.lean](./DeterministicInsertion/PathVersion.lean) and
+  `online_steiner_tree_one_swap` in [OnlineSteiner.lean](./DeterministicInsertion/OnlineSteiner.lean):
+  the path version of Theorem 1.1 and Corollary 1.3 (online Steiner tree with one swap).
 
 The geometric ingredients of the proof (the tour curve, the budget for exceptional
 sites, the mistake budget, and the exit charges) are proved inside the development;
@@ -275,23 +327,29 @@ they are not hypotheses of the main theorem.
 ## Extensions
 
 [DeterministicInsertion/Extensions.lean](./DeterministicInsertion/Extensions.lean)
-imports the formalization of Theorems 1.2 and 1.4 (Sections 6.3, 11, and 12 of the
-paper). The names in this section are in `DeterministicInsertion.Extension`, unless
+imports the formalization of Sections 5 and 6 of the paper: Theorems 1.2 and 1.4 and
+Corollaries 6.11 and 6.13. The names in this section are in `DeterministicInsertion.Extension`, unless
 stated otherwise.
 
-| Result | Lean declaration |
+| Result in this paper | Lean declaration(s) in `DeterministicInsertion.Extension` (file in `Extensions`) |
 |---|---|
-| Lemmas 6.4 and 6.6 at a general precision `e` | `bend_price_drop_at` ([Bends.lean](./DeterministicInsertion/Bends.lean)), `chart_failure_drop_at` ([ChartFailures.lean](./DeterministicInsertion/ChartFailures.lean)), both in `DeterministicInsertion` |
-| Theorem 6.10 and Lemmas 6.11–6.12: chart failures at precision `ε / 2^m`, with no upper bound on the levels | `chart_failure_weight_variable`, `sparse_chart_failures`, `shifted_enlargement` ([Precision.lean](./DeterministicInsertion/Extensions/Precision.lean)) |
-| Theorem 1.2: polynomial-size online array, including rational implementation and polynomial bit work | `polynomial_array_online_tsp` ([ArrayResult.lean](./DeterministicInsertion/Extensions/ArrayResult.lean)) |
-| Lemmas 11.1–11.2: ordered blocks and the weight of all children of disordered blocks | `ordered_slots` ([Grouped.lean](./DeterministicInsertion/Extensions/Grouped.lean)), `disordered_weight` ([Disorder.lean](./DeterministicInsertion/Extensions/Disorder.lean)) |
-| Section 11.2 and Lemma 11.3: placement of a batch, which never moves a request | `groupedRouting` ([GroupedRouting.lean](./DeterministicInsertion/Extensions/GroupedRouting.lean)), `localSlot` ([Slots.lean](./DeterministicInsertion/Extensions/Slots.lean)), `Routing.cells_prefix` ([Routing.lean](./DeterministicInsertion/Extensions/Routing.lean)), `Snapshot.batchPlacements_extend` ([SnapshotBatch.lean](./DeterministicInsertion/Extensions/SnapshotBatch.lean)) |
-| Lemma 11.4: overflow weight and the root-copy bound | `CopyBudget.overflow_bound` ([ArrayBudget.lean](./DeterministicInsertion/Extensions/ArrayBudget.lean)), `Routing.forest_overflow` ([CopyForest.lean](./DeterministicInsertion/Extensions/CopyForest.lean)) |
-| Lemma 11.5: rearranging pieces | `Piece.delta_trans`, `Piece.delta_join`, `Piece.delta_permute` ([Pieces.lean](./DeterministicInsertion/Extensions/Pieces.lean)) |
-| Proposition 11.6: one batch uses the prescribed cell range and has the claimed path cost | `grouped_batch_cells` ([GroupedRouting.lean](./DeterministicInsertion/Extensions/GroupedRouting.lean)), `grouped_batch_path_cost` ([OneBatch.lean](./DeterministicInsertion/Extensions/OneBatch.lean)), `Snapshot.batchRead_bound` ([SnapshotBatch.lean](./DeterministicInsertion/Extensions/SnapshotBatch.lean)) |
-| Lemma 11.7 and the proof of Theorem 1.2: epochs, batches, total space and cost | `batch_capacity_sum`, `epoch_length_sum` ([Epochs.lean](./DeterministicInsertion/Extensions/Epochs.lean)), `scheduled_reservations_fit` ([ArrayTotals.lean](./DeterministicInsertion/Extensions/ArrayTotals.lean)), `arrayState_space`, `arrayState_competitive`, `arrayLayout_valid` ([ArrayCorrect.lean](./DeterministicInsertion/Extensions/ArrayCorrect.lean)) |
-| Theorem 1.4: David–Schul without doubling, with the displayed constant | `david_schul_explicit`, `david_schul_without_doubling` ([DavidSchul.lean](./DeterministicInsertion/Extensions/DavidSchul.lean)) |
-| Lemmas 12.1–12.3: charts bound minimum defects, finite sample tours, balls with large `β`-numbers | `ChartOn.minDefect_le`, `beta_level_weight` ([DavidSchul.lean](./DeterministicInsertion/Extensions/DavidSchul.lean)), `finite_sample_tour` ([FiniteSample.lean](./DeterministicInsertion/Extensions/FiniteSample.lean)) |
+| Lemma 5.1 | `netPath_antitone`, `netList_eq_flatMap_groups`, `level_detours`, `disordered_large_detour`, `group_size_bound`, `disordered_group_weight`, `sum_level_drops`, `disordered_weight` ([Disorder.lean](./DeterministicInsertion/Extensions/Disorder.lean)) |
+| Placement of a batch, Lemma 5.2 | `groupedRouting` ([GroupedRouting.lean](./DeterministicInsertion/Extensions/GroupedRouting.lean)); `localSlot` ([Slots.lean](./DeterministicInsertion/Extensions/Slots.lean)); `Routing.cells`, `Routing.cells_prefix` ([Routing.lean](./DeterministicInsertion/Extensions/Routing.lean)); `Snapshot.only_root_high` ([Snapshots.lean](./DeterministicInsertion/Extensions/Snapshots.lean)); `Snapshot.batchPlacements_extend` ([SnapshotBatch.lean](./DeterministicInsertion/Extensions/SnapshotBatch.lean)) |
+| Lemmas 5.3 and 5.4 | `CopyBudget.overflow_bound` ([ArrayBudget.lean](./DeterministicInsertion/Extensions/ArrayBudget.lean)); `Routing.forest_overflow` ([CopyForest.lean](./DeterministicInsertion/Extensions/CopyForest.lean)); `Piece.delta_trans`, `Piece.delta_join`, `Piece.delta_permute` ([Pieces.lean](./DeterministicInsertion/Extensions/Pieces.lean)) |
+| Proposition 5.5 | `grouped_batch_cells` ([GroupedRouting.lean](./DeterministicInsertion/Extensions/GroupedRouting.lean)); `grouped_batch_path_cost` ([OneBatch.lean](./DeterministicInsertion/Extensions/OneBatch.lean)); `Snapshot.batchRead_bound` ([SnapshotBatch.lean](./DeterministicInsertion/Extensions/SnapshotBatch.lean)) |
+| Lemma 5.6 and Theorem 1.2 | `batch_capacity_sum`, `epoch_length_sum` ([Epochs.lean](./DeterministicInsertion/Extensions/Epochs.lean)); `scheduled_reservations_fit`, `arrival_order_fallback` ([ArrayTotals.lean](./DeterministicInsertion/Extensions/ArrayTotals.lean)); `rebuild_valid` ([ArrayStreamProof.lean](./DeterministicInsertion/Extensions/ArrayStreamProof.lean)); `arrayState_space`, `arrayState_competitive`, `arrayLayout_valid` ([ArrayCorrect.lean](./DeterministicInsertion/Extensions/ArrayCorrect.lean)); `arrayLayout_relabel` ([ArrayRelabel.lean](./DeterministicInsertion/Extensions/ArrayRelabel.lean)); `arrayLayout_single_write`, `polynomial_array_online_tsp` ([ArrayResult.lean](./DeterministicInsertion/Extensions/ArrayResult.lean)) |
+| The running time and the constant `C_δ`, at the end of Section 5.4 | `binaryArray_eq` ([ArrayExecutable.lean](./DeterministicInsertion/Extensions/ArrayExecutable.lean)); `setupOps`, `streamStepOps` ([ArrayOps.lean](./DeterministicInsertion/Extensions/ArrayOps.lean)); `streamStepOps_le`, `arrayPrefixWork`, `arrayPrefixWork_polynomial`, `arrayPolynomial_le` ([ArrayCost.lean](./DeterministicInsertion/Extensions/ArrayCost.lean)); `arrayCutoff_bounds`, `arrayRatio_dominated`, `arrayRatio_parameter_bounds` ([ArrayConstants.lean](./DeterministicInsertion/Extensions/ArrayConstants.lean)) |
+
+| Result in this paper | Lean declaration(s) in `DeterministicInsertion.Extension` (file in `Extensions`) |
+|---|---|
+| Theorem 6.1, Lemmas 6.2 and 6.3 | `chart_failure_weight_variable`, `sparse_chart_failures`, `shifted_enlargement` ([Precision.lean](./DeterministicInsertion/Extensions/Precision.lean)) |
+| Lemmas 6.4, 6.5 and 6.6 | `ChartOn.minDefect_le`, `beta_level_weight` ([DavidSchul.lean](./DeterministicInsertion/Extensions/DavidSchul.lean)); `finite_sample_tour` ([FiniteSample.lean](./DeterministicInsertion/Extensions/FiniteSample.lean)) |
+| Theorem 1.4 | `beta_finite_sum`, `david_schul_explicit`, `david_schul_without_doubling` ([DavidSchul.lean](./DeterministicInsertion/Extensions/DavidSchul.lean)) |
+| Lemmas 6.7, 6.8 and 6.9 | `Irregular`, `irregular_weight_variable` ([Irregular.lean](./DeterministicInsertion/Extensions/Irregular.lean)); `bilateralAlpha`, `half_le_bilateralAlpha`, `bilateralAlpha_le_of_chart`, `bilateralAlpha_le_of_transfer`, `bilateralAlpha_le_of_regular` ([BilateralAlpha.lean](./DeterministicInsertion/Extensions/BilateralAlpha.lean)) |
+| Lemma 6.10, Corollary 6.11 | `exists_sample_walk` ([SampleWalk.lean](./DeterministicInsertion/Extensions/SampleWalk.lean)); `bilateralAlpha_le_sample`, `alpha_level_weight`, `alpha_finite_sum`, `bilateral_flatness_explicit`, `bilateral_flatness_without_doubling` ([BilateralFlatness.lean](./DeterministicInsertion/Extensions/BilateralFlatness.lean)) |
+| Lemma 6.12, Corollary 6.13 | `IsGeodesic`, `netBeta`, `exists_geodesic_near_chart`, `netBeta_mul_le_of_chart` ([LinftyCharts.lean](./DeterministicInsertion/Extensions/LinftyCharts.lean)); `separated_finite`, `chartFailure_of_netBeta`, `net_beta_level_weight`, `net_beta_explicit`, `ell_infty_nets_without_doubling` ([LinftyNets.lean](./DeterministicInsertion/Extensions/LinftyNets.lean)) |
+| The growth of the constants of Theorem 1.4, Corollary 6.11 | `davidSchulConstant_growth`, `alphaConstant_growth` ([ConstantGrowth.lean](./DeterministicInsertion/Extensions/ConstantGrowth.lean)) |
+| Theorems 1.1, 1.2 and 1.4, as stated in `Challenge.lean` | `OnlineTSP.exists_constant_competitive_online_tsp`, `OnlineTSP.exists_competitive_online_array`, `OnlineTSP.david_schul_without_doubling` (`Solution.lean`) |
 
 The David–Schul theorem uses Mathlib's normalization of one-dimensional
 Hausdorff measure, and an `ENNReal` sum, so infinite measure and arbitrary
@@ -315,66 +373,95 @@ proves that `binaryArray` returns the same layout as the geometric allocator.
 It maintains the guide on the visible prefix, computes its band from an unreduced
 sum of rational distances, and finds grouped ancestors and cell numbers by
 scanning recorded entries and copies. It does not compute the offline optimum.
-[ArrayComplexity.lean](./DeterministicInsertion/Extensions/ArrayComplexity.lean)
-bounds the searches, scans, and integer word sizes, and gives the explicit
-schoolbook bit-work bound `arrayPolynomial q n B` for `B`-bit distance words.
-The bound counts distance lookups, not the cost of an external distance oracle.
+[ArrayOps.lean](./DeterministicInsertion/Extensions/ArrayOps.lean) defines the number of
+operations of the implementation step by step along its code, including the computation of the
+cutoff and of the parameters and writing out the array after every arrival;
+[ArrayComplexity.lean](./DeterministicInsertion/Extensions/ArrayComplexity.lean) bounds the
+integer word sizes, and [ArrayCost.lean](./DeterministicInsertion/Extensions/ArrayCost.lean)
+gives the explicit schoolbook bit-work bound `arrayPolynomial q n B` for `B`-bit distance words,
+of degree 7 in `n` and 4 in `B` (`arrayPolynomial_le`). The bound counts distance lookups, not the
+cost of an external distance oracle. [ArrayConstants.lean](./DeterministicInsertion/Extensions/ArrayConstants.lean)
+proves `exp (28/5 q^2) ≤ n₀ ≤ exp (15 q^2)` for the cutoff and
+`exp (50/δ^2) ≤ C_δ ≤ exp (144/δ^2)` for `δ ≤ 1`, where `q = ⌈3/δ⌉`.
 Run the exact-arithmetic regressions with `lake env lean ArrayTests.lean`.
 
-## Lower bound
+## Lower bounds
 
 [DeterministicInsertion/LowerBound.lean](./DeterministicInsertion/LowerBound.lean)
-imports the formalization of Theorem 13.2 (Section 13 of the paper). The names in this
-section are in `DeterministicInsertion.LowerBound`. The development also derives that no
+imports the formalization of Section 7 of the paper: the five-point proof of Proposition 7.1,
+Theorem 7.2 and its versions in the array model, and Theorem 7.3. The names in this section are
+in `DeterministicInsertion.LowerBound`. The development also derives from Theorem 7.2 that no
 deterministic online algorithm is better than `2`-competitive
-(`no_deterministic_competitive_below_two`), which contains the statement of
-Proposition 13.1; the five-point proof of Proposition 13.1 is not formalized.
+(`no_deterministic_competitive_below_two`).
 
-| Step of the proof of Theorem 13.2 | Lean declaration |
+| Result, or step of the proof of Theorem 7.2 | Lean declaration(s) in `DeterministicInsertion.LowerBound` (file in `LowerBound`) |
 |---|---|
-| The metric spaces `M_ρ` and equation (7) | `Point`, `Point.pos`, `Point.hub`, `d2`, `d2_triangle`, `d2_eq_cycDist_of_lt`, `hub_add_hub_le` ([Space.lean](./DeterministicInsertion/LowerBound/Space.lean)); `cycDist`, `cycDist_triangle` ([Cycle.lean](./DeterministicInsertion/LowerBound/Cycle.lean)) |
+| The metric spaces `M_ρ` and equation (8) | `Point`, `Point.pos`, `Point.hub`, `d2`, `d2_triangle`, `d2_eq_cycDist_of_lt`, `hub_add_hub_le` ([Space.lean](./DeterministicInsertion/LowerBound/Space.lean)); `cycDist`, `cycDist_triangle` ([Cycle.lean](./DeterministicInsertion/LowerBound/Cycle.lean)) |
 | The distances in `M_ρ` | `d2_vertex_vertex`, `d2_vertex_mid`, `d2_mid_mid`, `dist_mem` ([Space.lean](./DeterministicInsertion/LowerBound/Space.lean)) |
 | The input and the optimum | `input`, `cycleTour`, `listCycleLength_cycleTour`, `le_listCycleLength` ([Space.lean](./DeterministicInsertion/LowerBound/Space.lean)) |
 | The tour of a deterministic algorithm visits `V` in an order `π` that does not depend on `ρ` | `IsOnlineAlgorithm`, `tour_vertices_eq`, `filterMap_vertices_append`, `filterMap_input_eq` ([Result.lean](./DeterministicInsertion/LowerBound/Result.lean)) |
-| Arcs, and the bound `2m - m/s - Y_ρ` | `path_bound`, `arc_bound`, `arc_bound_scaled`, `tour_bound` ([Arcs.lean](./DeterministicInsertion/LowerBound/Arcs.lean)) |
+| Arcs, and the bound `2m-m/s-Y_ρ` | `path_bound`, `arc_bound`, `arc_bound_scaled`, `tour_bound` ([Arcs.lean](./DeterministicInsertion/LowerBound/Arcs.lean)) |
 | Averaging `Y_ρ` over `ρ` | `card_near_le`, `card_close_eq`, `card_close_le`, `sum_cyclicClosePairs_le` ([Cycle.lean](./DeterministicInsertion/LowerBound/Cycle.lean)) |
 | The average over `ρ` for a deterministic algorithm | `lower_bound_arith`, `sum_listCycleLength_ge` ([Result.lean](./DeterministicInsertion/LowerBound/Result.lean)) |
-| Randomized algorithms; Proposition 13.1 | `randomized_lower_bound`, `no_randomized_competitive_below_two`, `no_deterministic_competitive_below_two` ([Result.lean](./DeterministicInsertion/LowerBound/Result.lean)) |
+| Randomized algorithms; Proposition 7.1 | `randomized_lower_bound`, `no_randomized_competitive_below_two`, `no_deterministic_competitive_below_two` ([Result.lean](./DeterministicInsertion/LowerBound/Result.lean)) |
+| The proof of Proposition 7.1 | `five_point_lower_bound`, `no_deterministic_competitive_below_five_fourths` ([FivePoint.lean](./DeterministicInsertion/LowerBound/FivePoint.lean)) |
+| The array model, after the proof of Theorem 7.2 | `IsArrayAlgorithm`, `IsArrayAlgorithm.isOnlineAlgorithm` ([ArrayModel.lean](./DeterministicInsertion/LowerBound/ArrayModel.lean)); `randomized_array_lower_bound`, `randomized_array_path_lower_bound`, `no_randomized_array_competitive_below_two`, `no_randomized_array_path_competitive_below_two` ([ArrayModelBound.lean](./DeterministicInsertion/LowerBound/ArrayModelBound.lean)) |
+| Theorem 7.2, as stated in `Challenge.lean` | `OnlineTSP.randomized_lower_bound`, `OnlineTSP.no_randomized_competitive_below_two` |
+
+| Step of the proof of Theorem 7.3 | Lean declaration(s) in `DeterministicInsertion.LowerBound.ArraySpace` (file in `LowerBound/ArraySpace`) |
+|---|---|
+| Layouts, gaps, and equation (9) | `gapSum`, `spaceLinearLength_le_of_sorted`, `countP_sub_one_le_gapSum`, `gapSum_le_countP_sub_one`, `gapSum_filter_le` ([Gaps.lean](./DeterministicInsertion/LowerBound/ArraySpace/Gaps.lean)); `WritesOnce`, `largeInd`, `mul_gapSum_largeInd_le` ([Algorithms.lean](./DeterministicInsertion/LowerBound/ArraySpace/Algorithms.lean)) |
+| Randomized algorithms and expectations | `IsRandomArrayAlg`, `IsRandomArrayAlg.integrable_comp`, `expect`, `expect_mono` ([Algorithms.lean](./DeterministicInsertion/LowerBound/ArraySpace/Algorithms.lean)) |
+| The input: grids, stages, and epochs | `grid`, `grid_subset`, `stagePoints`, `stagePoints_perm_grid`, `stagePoints_sep`, `cur`, `endStage`, `epochScale`, `epochInput`, `epochInput_bounds` ([Input.lean](./DeterministicInsertion/LowerBound/ArraySpace/Input.lean)) |
+| Step 1 | `expect_cost_le`, `mixed_le_gapLen`, `expect_mixed_le` ([Epoch.lean](./DeterministicInsertion/LowerBound/ArraySpace/Epoch.lean)) |
+| Step 2 | `countP_cur`, `cur_le_kinds`, `smallCCInd_le` ([Epoch.lean](./DeterministicInsertion/LowerBound/ArraySpace/Epoch.lean)) |
+| Step 3 | `pairwise_sep`, `chain_bound`, `stage_pointwise`, `expect_stage_step`, `exists_endStage` ([Epoch.lean](./DeterministicInsertion/LowerBound/ArraySpace/Epoch.lean)) |
+| Step 4 | `epoch_pointwise`, `expect_epoch_step` ([Epoch.lean](./DeterministicInsertion/LowerBound/ArraySpace/Epoch.lean)) |
+| All epochs; the parameters equation (10) | `epochInput_spec`, `not_competitive`, `paramK`, `paramB`, `paramH`, `params_spec` ([Result.lean](./DeterministicInsertion/LowerBound/ArraySpace/Result.lean)) |
+| Theorem 7.3 | `DeterministicInsertion.LowerBound.randomized_array_space_lower_bound` ([Result.lean](./DeterministicInsertion/LowerBound/ArraySpace/Result.lean)); `OnlineTSP.randomized_array_space_lower_bound` in `Challenge.lean` |
 
 ## Correspondence with the paper
 
-The following table is Table 2 of the paper; Tables 3 and 4 are the tables in the
-sections on extensions and on the lower bound above.
+The following tables are Tables 2 and 3 of the paper; Tables 4 to 7 are the tables in the
+sections on extensions and on lower bounds above.
 
-| Result in the paper | Lean declarations (file) |
+| Result in this paper | Lean declaration(s) (file) |
 |---|---|
-| Algorithm, Lemma 3.1 | `State.insert`, `State.insert_legal` (Algorithm.lean) |
-| Lemma 3.2 (invariants) | `Runs.hierarchy` (Algorithm.lean) |
-| Lemmas 3.3 and 3.4, Corollary 3.5 | `LevelTree.climb_dist`, `LevelTree.up_priority`, `LevelTree.up_lt_lifts`, `LevelTree.up_mono` (LevelTree.lean); `LevelTree.ancestor_no_between` (ExitCharges.lean) |
-| Lemma 2.5 (tour curve) | `walkFrom_dist`, `distanceVertex_eq`, `distanceVertex_edge`, `walkFrom_on_edge` (Walk.lean) |
-| Lemmas 2.6 and 2.8 | `exists_ballPassage` (Passages.lean); `exists_localPassage` (Enlargement.lean); `cover_passage_cost` (Covers.lean) |
-| Lemmas 2.7 and 2.9 | `walk_coverPrices` (Covers.lean); `walk_partitionPrices` (PartitionPrice.lean); `sum_rescaled_price_drops` (Prices.lean) |
-| Section 5 (charts) | `ChartOn.same_side`, `ChartOn.agree_of_agree`, `ChartOn.bit_correct`, `ChartOn.parent_mono`, `ChartOn.single_child_on_side` (Charts.lean); `ChartOn.match_by_pair` (Orientation.lean); `DefectOn.chart_of_near_passage` (ChartFailures.lean); `BallPassage.visits_inner_ball`, `BallPassage.matched_step` (Passages.lean); `ChartOn.card_near_site` (Charges.lean) |
-| Definition 6.1, Theorem 6.2 | `RegularAt` (Finish.lean); `OfflineTour.nonregular_separated_weight` (Offline.lean) |
-| Lemmas 6.3, 6.4, 6.5, 6.6 and 6.7 | `near_start_weight`, `chart_failure_weight`, `chart_failure_drop_at` (ChartFailures.lean); `bend_weight`, `bend_price_drop_at` (Bends.lean); `coverPrice_passage_packets` (Enlargement.lean); `OfflineTour.empty_stretch_weight` (Offline.lean) |
-| Corollary 6.8, Lemma 6.9 | `OfflineTour.exceptional_nets` (Competitive.lean); `enlargement` (Enlargement.lean) |
-| Definitions 7.2 and 7.3, Lemma 7.4 | `nodeChart`, `Oriented`, `Good`, `Mistaken`, `nodeChart_matches`, `birth_chart_order` (Orientation.lean); `nodeChart_agrees_up` (ReadPassage.lean) |
-| Lemma 7.5, Corollary 7.6, Lemmas 7.7 and 7.8 | `good_children_order`, `good_adjacent_pair`, `agree_child_of_agree_parent` (ExitOrder.lean); `LevelTree.up_chart_mono` (LevelTree.lean) |
-| Proposition 7.10 (order preservation) | `three_paths_order` (ExitPaths.lean) |
-| Lemmas 8.1 and 8.2 | `mistake_scale_small`, `exists_mistakeMark` (MistakeMarks.lean); `follow_inward` (ReadPassage.lean) |
-| Lemmas 8.4, 8.5 and 8.6 | `marked_polygon_length` (Cost.lean); `neighbor_defect_step`, `anchored_defects_step` (Account.lean); `Healthy.insert`, `LedgerTrace.total_le`, `LedgerTrace.account_left` (Ledger.lean) |
-| Theorem 8.7 (mistake budget) | `SelectedMarks.weight_le` (MistakeBudget.lean) |
-| Lemmas 9.1, 9.2 and 9.3 | `bad_sites_weight` (BadLevels.lean); `RegularAt.middle_center` (Finish.lean); `exists_exitCharge` (ExitCharges.lean) |
-| Theorem 9.4 | `frame_cycle_competitive` (Competitive.lean); `Runs.competitive` (Result.lean) |
-| Theorem 1.1, Section 10 | `RunsWithCopies.competitive` (Repeats.lean); `onlineTour_competitive` (Online.lean); `onlineTour_map` (Equivariance.lean); `updateWork_polynomial` (BitCost.lean); `adaptiveBinaryTour_eq`, `adaptive_prefix_work_polynomial`, `deterministic_online_metric_tsp` (AdaptiveBinary.lean) |
+| Lemma 2.5 (tour curve) | `walkFrom_dist`, `distanceVertex_eq`, `distanceVertex_edge`, `walkFrom_on_edge` ([Walk.lean](./DeterministicInsertion/Walk.lean)) |
+| Lemmas 2.6 and 2.8 | `exists_ballPassage` ([Passages.lean](./DeterministicInsertion/Passages.lean)); `exists_localPassage` ([Enlargement.lean](./DeterministicInsertion/Enlargement.lean)); `cover_passage_cost` ([Covers.lean](./DeterministicInsertion/Covers.lean)) |
+| Lemmas 2.7 and 2.9 | `walk_coverPrices` ([Covers.lean](./DeterministicInsertion/Covers.lean)); `walk_partitionPrices` ([PartitionPrice.lean](./DeterministicInsertion/PartitionPrice.lean)); `sum_rescaled_price_drops` ([Prices.lean](./DeterministicInsertion/Prices.lean)) |
+| Algorithm, Lemma 3.1 | `State.insert`, `State.insert_legal` ([Algorithm.lean](./DeterministicInsertion/Algorithm.lean)) |
+| Lemma 3.2 (invariants) | `Runs.hierarchy` ([Algorithm.lean](./DeterministicInsertion/Algorithm.lean)) |
+| Lemmas 3.3 and 3.4, Corollary 3.5 | `LevelTree.climb_dist`, `LevelTree.up_priority`, `LevelTree.up_lt_lifts`, `LevelTree.up_mono` ([LevelTree.lean](./DeterministicInsertion/LevelTree.lean)); `LevelTree.ancestor_no_between` ([ExitCharges.lean](./DeterministicInsertion/ExitCharges.lean)) |
+| Remark 3.6 and the arguments of Section 3.3 | `SideTree.correctSide_child`, `SideTree.blocks_ordered`, `LevelTree.blocks_ordered_of_priority`, `SideTree.children_opposite`, `SideTree.level_sorted`, `line_same_side` ([Line/Order.lean](./DeterministicInsertion/Line/Order.lean)); `Runs.sorted_of_leftmost`, `Runs.sorted_of_rightmost`, `onlineTour_sorted_of_leftmost`, `RunsMod.sorted` ([Line/Tours.lean](./DeterministicInsertion/Line/Tours.lean)) |
+| Theorem 1.1, Section 4.7 | `RunsWithCopies.competitive` ([Repeats.lean](./DeterministicInsertion/Repeats.lean)); `onlineTour_competitive` ([Online.lean](./DeterministicInsertion/Online.lean)); `onlineTour_map` ([Equivariance.lean](./DeterministicInsertion/Equivariance.lean)); `updateWork_polynomial` ([BitCost.lean](./DeterministicInsertion/BitCost.lean)); `adaptiveBinaryTour_eq`, `adaptive_prefix_work_polynomial`, `deterministic_online_metric_tsp` ([AdaptiveBinary.lean](./DeterministicInsertion/AdaptiveBinary.lean)) |
+| The unit-cost bound in Section 4.7 | `TourTree.WF.entries_pairwise` ([TourTree.lean](./DeterministicInsertion/TourTree.lean)); `unitTour` ([UnitCost.lean](./DeterministicInsertion/UnitCost.lean)); `State.select_eq_of_least`, `unitTour_eq`, `unitOps_le`, `unitWork_le`, `deterministic_online_metric_tsp_unit_cost` ([UnitResult.lean](./DeterministicInsertion/UnitResult.lean)) |
+| The values in Table 1 | `exceptionalConstant_lt`, `sourceConstant_lt`, `competitiveConstant_lt` ([ConstantValues.lean](./DeterministicInsertion/ConstantValues.lean)) |
+| The path version of Theorem 1.1; Corollary 1.3 | `onlineTour_cons`, `deterministic_online_metric_tsp_path` ([PathVersion.lean](./DeterministicInsertion/PathVersion.lean)); `steinerOpt`, `SteinerTree.exists_tour`, `OneSwapStep.new_edges` ([SteinerTree.lean](./DeterministicInsertion/SteinerTree.lean)); `oneSwapStep_insert`, `exists_tour_le_two_mul_steinerOpt` ([PathTree.lean](./DeterministicInsertion/PathTree.lean)); `online_steiner_tree_one_swap` ([OnlineSteiner.lean](./DeterministicInsertion/OnlineSteiner.lean)) |
+
+| Result in this paper | Lean declaration(s) (file) |
+|---|---|
+| Section 4.2 (charts) | `ChartOn.same_side`, `ChartOn.agree_of_agree`, `ChartOn.bit_correct`, `ChartOn.parent_mono`, `ChartOn.single_child_on_side` ([Charts.lean](./DeterministicInsertion/Charts.lean)); `ChartOn.match_by_pair` ([Orientation.lean](./DeterministicInsertion/Orientation.lean)); `DefectOn.chart_of_near_passage` ([ChartFailures.lean](./DeterministicInsertion/ChartFailures.lean)); `BallPassage.visits_inner_ball` ([Passages.lean](./DeterministicInsertion/Passages.lean)) |
+| Definition 4.11, Theorem 4.12 | `RegularAt` ([Finish.lean](./DeterministicInsertion/Finish.lean)); `OfflineTour.nonregular_separated_weight` ([Offline.lean](./DeterministicInsertion/Offline.lean)) |
+| Lemmas 4.13, 4.14, 4.15, 4.16 and 4.17 | `near_start_weight`, `chart_failure_weight`, `chart_failure_drop_at` ([ChartFailures.lean](./DeterministicInsertion/ChartFailures.lean)); `bend_weight`, `bend_price_drop_at` ([Bends.lean](./DeterministicInsertion/Bends.lean)); `coverPrice_passage_packets` ([Enlargement.lean](./DeterministicInsertion/Enlargement.lean)); `OfflineTour.empty_stretch_weight` ([Offline.lean](./DeterministicInsertion/Offline.lean)) |
+| Corollary 4.18, Lemma 4.19 | `OfflineTour.exceptional_nets` ([Competitive.lean](./DeterministicInsertion/Competitive.lean)); `enlargement` ([Enlargement.lean](./DeterministicInsertion/Enlargement.lean)) |
+| Definitions 4.21 and 4.22, Lemma 4.23 | `nodeChart`, `Oriented`, `Good`, `Mistaken`, `nodeChart_matches`, `birth_chart_order` ([Orientation.lean](./DeterministicInsertion/Orientation.lean)); `nodeChart_agrees_up` ([ReadPassage.lean](./DeterministicInsertion/ReadPassage.lean)) |
+| Lemma 4.24, Corollary 4.25, Lemmas 4.26 and 4.27 | `good_children_order`, `good_adjacent_pair`, `agree_child_of_agree_parent` ([ExitOrder.lean](./DeterministicInsertion/ExitOrder.lean)); `LevelTree.up_chart_mono` ([LevelTree.lean](./DeterministicInsertion/LevelTree.lean)) |
+| The remark after Corollary 4.25 | `ChartOn.parent_mono_of_separated`, `LevelTree.up_chart_mono_of_separated` ([SeparatedParents.lean](./DeterministicInsertion/SeparatedParents.lean)) |
+| Proposition 4.29 (order preservation) | `three_paths_order` ([ExitPaths.lean](./DeterministicInsertion/ExitPaths.lean)) |
+| Lemmas 4.30, 4.31 and 4.32 | `mistake_scale_small`, `exists_mistakeMark` ([MistakeMarks.lean](./DeterministicInsertion/MistakeMarks.lean)); `BallPassage.matched_step` ([Passages.lean](./DeterministicInsertion/Passages.lean)); `follow_inward` ([ReadPassage.lean](./DeterministicInsertion/ReadPassage.lean)) |
+| Theorem 4.33 (mistake budget) | `SelectedMarks.weight_le` ([MistakeBudget.lean](./DeterministicInsertion/MistakeBudget.lean)) |
+| Lemmas 4.35, 4.36, 4.37 and 4.38 | `marked_polygon_length` ([Cost.lean](./DeterministicInsertion/Cost.lean)); `neighbor_defect_step`, `anchored_defects_step` ([Account.lean](./DeterministicInsertion/Account.lean)); `Healthy.insert`, `LedgerTrace.total_le`, `LedgerTrace.account_left` ([Ledger.lean](./DeterministicInsertion/Ledger.lean)); `ChartOn.card_near_site` ([Charges.lean](./DeterministicInsertion/Charges.lean)) |
+| Lemmas 4.39, 4.40 and 4.41 | `bad_sites_weight` ([BadLevels.lean](./DeterministicInsertion/BadLevels.lean)); `RegularAt.middle_center` ([Finish.lean](./DeterministicInsertion/Finish.lean)); `exists_exitCharge` ([ExitCharges.lean](./DeterministicInsertion/ExitCharges.lean)) |
+| Theorem 4.42 | `frame_cycle_competitive` ([Competitive.lean](./DeterministicInsertion/Competitive.lean)); `Runs.competitive` ([Result.lean](./DeterministicInsertion/Result.lean)) |
 
 ## Differences in presentation
 
 The paper follows the formal proofs closely, including all constants. It differs
 in the following points of presentation.
 
-- **The tour order.** The paper defines the tour order level by level (Section 3.1).
-  The formalization represents it by *keys* (Section 10 of the paper): the key of a
+- **The tour order.** The paper defines the tour order level by level and proves
+  Lemma 3.1 with *keys* (Section 3.1); the formalization uses only the keys: the key of a
   node is the word of tokens along its path from the root (`branchToken`), followed by
   an end token (`terminalToken`), and nodes are ordered lexicographically by their keys.
   The refinement property (Lemma 3.4) is proved for this order (`LevelTree.up_lt_lifts`,
@@ -395,20 +482,27 @@ in the following points of presentation.
   `partitionPrice` (finite sets of admissible time intervals that contain a chain
   from `0` to `L`, [PartitionPrice.lean](./DeterministicInsertion/PartitionPrice.lean)).
   Both formulations are equivalent to those of the paper.
-- **Extensions.** Lemmas 6.4 and 6.6 are formalized with a general precision `e`, as
-  stated in the paper, and Theorem 6.10 for every closed curve that is 1-Lipschitz and
-  passes through the sites (`TourFrame`). In Section 11, the guide is analyzed with its
-  own tour as the comparison tour, through the Fréchet embedding; the placement of a
-  batch is defined from the current guide (`rebuildBatch`), as in Section 11.2, and
-  Lemma 11.3 shows that this never moves a request. In Section 12, `β^p` is written as
-  `(β^2)^(p/2)` and the sum is taken in `ENNReal`.
+- **Extensions.** Lemmas 4.14 and 4.16 are formalized with a general precision `e`, as
+  stated in the paper, and Theorem 6.1 for every closed curve that is 1-Lipschitz and
+  passes through the sites (`TourFrame`). In Section 5, the guide is represented by the
+  list of its nodes in tour order, the placement of a batch is defined from the current
+  guide (`rebuildBatch`), as in Section 5.2, and Lemma 5.2 shows that this never moves a
+  request. In Section 6, `β^p` is written as `(β^2)^(p/2)`, the sums are taken in
+  `ENNReal`, and the `α`-numbers of Corollary 6.11 are defined with infima and suprema in
+  `ENNReal`; the space in Corollaries 6.11 and 6.13 need only be connected.
+- **Algorithms on the line.** The claims of Section 3.3 and Remark 3.6 are proved for
+  trees with the side rule and any choice of parents (`SideTree`), which covers both the
+  algorithm and its modification in Remark 3.6 (`RunsMod`).
 
-- **Lower bound.** In Section 13, the metric of `M_ρ` is defined by equation (7), with
+- **Lower bounds.** In Section 7, the metric of `M_ρ` is defined by equation (7), with
   all distances doubled so that they are natural numbers (`d2`) and the points of the
   cycle `C_ρ` numbered by their positions `0, 1, …, 2m - 1`; the formalization checks that
   this is a metric with the distances listed in the proof. It averages over all
   permutations `ρ` of `Fin m`, and the bound on the length holds for every tour through
-  the input (`tour_bound`).
+  the input (`tour_bound`). In the array model, an algorithm is turned into an insertion
+  algorithm by reading its array from left to right during the first `n` arrivals
+  (`arrayTour`). The adversary of Theorem 7.3 decides when an epoch ends by expected
+  numbers of large gaps (`endStage`), so the bad input is fixed in advance.
 
 ## Terminology
 
@@ -424,7 +518,7 @@ in the following points of presentation.
 | tour curve | `walkFrom`, `OfflineTour.walk` |
 | regular site | `RegularAt`, `OfflineTour.Regular` |
 | oriented, good, and mistaken nodes | `Oriented`, `Good`, `Mistaken` |
-| packing near anchors (Lemma 6.9) | `enlargement` |
+| packing near anchors (Lemma 4.19) | `enlargement` |
 | constants `C_exc`, `C_src`, `C` | `exceptionalConstant`, `sourceConstant`, `competitiveConstant` |
 
 ## License

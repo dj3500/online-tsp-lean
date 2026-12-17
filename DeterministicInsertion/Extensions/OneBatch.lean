@@ -51,36 +51,29 @@ private theorem grouped_routed_order (T : LevelTree V Y) (base : ℤ) (g : ℕ)
   rw [ha,hb]
   exact hord _ _ ha' hb' h
 
-/-- Proposition E2.6, for the actual cell ordering of the grouped routing
-of a batch. `request` supplies the original location of a leaf copy. -/
-theorem grouped_batch_path_cost (F : TourFrame Y) (T : LevelTree V Y)
+/-- Proposition prop:batch (One batch), part (b), for the actual cell ordering of the grouped
+routing of a batch. `request` supplies the original location of a leaf copy. -/
+theorem grouped_batch_path_cost (T : LevelTree V Y)
     (base : ℤ) (g h N : ℕ) (hg : 0 < g) (hh : 0 < h)
     (l : List (CopyId V)) (hl : l ≠ []) (hn : l.Nodup) (hN : l.length ≤ N)
     (hbottom : ∀ a ∈ l, T.At base a.node)
     (hTop : ∀ p, T.At (bandLevel base g h) p → p = T.root)
-    (hbirth : ∀ p, p ≠ T.root → T.birth p ≤ bandLevel base g h)
-    (hsite : ∀ p, T.point p ∈ F.sites)
-    (hsc : ∀ j ∈ Finset.Icc base (bandLevel base g h), scale j ≤ F.length)
-    (hband₀ : scale (bandLevel base g h) ≤ F.length)
-    (hband₁ : F.length < (3 / 2) * scale (bandLevel base g h))
-    (hfloor : N * scale base ≤ scale (bandLevel base g h))
-    (Z : ℤ → Finset Y)
-    (hnet : ∀ j ∈ Finset.Icc base (bandLevel base g h), ∀ z ∈ F.sites, ¬ F.Regular z j →
-      ∃ a ∈ Z j, dist a z ≤ 4096 * scale j)
-    (hZ : ∑ j ∈ Finset.Icc base (bandLevel base g h), scale j * (Z j).card ≤ exceptionalConstant * F.length)
     (guide : List V) (hgN : guide.Nodup) (hall : ∀ p, p ∈ guide)
     (hgOrder : guide.Pairwise fun a b => T.key a ≤ T.key b)
-    (hgL : listCycleLength (guide.map T.point) ≤ F.length)
+    {L : ℝ} (hgL : listCycleLength (guide.map T.point) ≤ L)
+    (hband₀ : scale (bandLevel base g h) ≤ L)
+    (hband₁ : L < (3 / 2) * scale (bandLevel base g h))
+    (hfloor : N * scale base ≤ scale (bandLevel base g h))
     (request : CopyId V → Y) (hclose : ∀ a ∈ l, dist (request a) (T.point a.node) ≤ 3 * scale base)
-    {incoming : ℝ} (hinc : incoming ≤ F.length / 2) :
+    {incoming : ℝ} (hinc : incoming ≤ L / 2) :
     incoming + linearLength (((groupedRouting T base g).positions l h T.root).map
-      (fun a => request a.1)) ≤ batchConstant g * F.length := by
+      (fun a => request a.1)) ≤ batchConstant g * L := by
   let C := groupedRouting T base g
   have hroot := grouped_top T base g hl hbottom hTop
   let ordered := fun v : Routing.Node V => BlockOrdered T g (bandLevel base g v.1) v.2
   let B := C.copyBudget l h g base hh T.root hroot ordered
   have hQ := grouped_overflow_pos T base g
-  have hD := grouped_disorder_budget T base g F l h hh hg hbottom hroot hsite hbirth hsc Z hnet hZ
+  have hD := grouped_disorder_budget T base g l h hh hg hbottom hroot guide hgN hall hgOrder hgL
   have hord (v : Routing.Node V) (hv : v ∈ C.internal l h) (ho : ordered v)
       (a : V) (ha : a ∈ C.history l v) (b : V) (hb : b ∈ C.history l v) (h : T.key a < T.key b) :
       C.bin (v.1 - 1) a < C.bin (v.1 - 1) b := grouped_routed_order T base g l hbottom
@@ -123,7 +116,7 @@ theorem grouped_batch_path_cost (F : TourFrame Y) (T : LevelTree V Y)
   have hPf : P.map Prod.fst = (C.positions l h T.root).map (fun a => request a.1) := by
     simp only [P,List.map_map,Function.comp_def]
   rw [← hPf]
-  refine batch_path_cost g F.nonneg (scale_pos base).le (hfloor.trans hband₀) P hP hP'
+  refine batch_path_cost g ((scale_pos _).le.trans hband₀) (scale_pos base).le (hfloor.trans hband₀) P hP hP'
     hguide hinc hD ⟨_,hE,?_⟩
   rw [hPm]
   exact hcmp

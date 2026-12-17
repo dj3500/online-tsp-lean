@@ -211,7 +211,8 @@ theorem shifted_enlargement (F : TourFrame α) (a : ℕ) {K : ℝ} (hK : 1 ≤ K
     _ ≤ _ := h
     _ = _ := by rw [← hscale A]; ring
 
-/-- Lemma E1.1: chart failures at precision `ε / 2^m`, for arbitrary finite level sets. -/
+/-- Theorem `thm:precision` (chart failures at every precision): chart failures at precision
+`ε / 2^m`, for arbitrary finite level sets. -/
 theorem chart_failure_weight_variable (F : TourFrame α) (m a : ℕ)
     (J : Finset ℤ) (T : ℤ → Finset α)
     (hT : ∀ j ∈ J, ∀ z ∈ T j, z ∈ F.sites)

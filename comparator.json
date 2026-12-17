@@ -6,7 +6,12 @@
     "OnlineTSP.exists_competitive_online_array",
     "OnlineTSP.david_schul_without_doubling",
     "OnlineTSP.randomized_lower_bound",
-    "OnlineTSP.no_randomized_competitive_below_two"
+    "OnlineTSP.no_randomized_competitive_below_two",
+    "OnlineTSP.randomized_array_space_lower_bound"
   ],
-  "permitted_axioms": ["propext", "Quot.sound", "Classical.choice"]
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ]
 }

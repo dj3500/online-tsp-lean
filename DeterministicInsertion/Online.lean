@@ -106,6 +106,25 @@ theorem onlineCore_entry_mem {xs : List α} {s : State α} (h : onlineCore xs = 
   obtain rfl := Option.some.inj h
   exact (hu.mem_support _).mp (hu.distinct.perm.mem_iff.mp (List.mem_map.mpr ⟨p, hp, rfl⟩))
 
+omit [DecidableEq α] in
+theorem onlineCore_runs {xs : List α} {s : State α} (h : onlineCore xs = some s) :
+    ∃ ds, Runs ds s := by
+  classical
+  have hne : xs ≠ [] := by rintro rfl; simp [onlineCore] at h
+  obtain ⟨ds, u, hu⟩ := RunsWithCopies.exists hne
+  rw [hu.core] at h
+  obtain rfl := Option.some.inj h
+  exact ⟨ds, hu.distinct⟩
+
+omit [DecidableEq α] in
+/-- For an exact oracle, a zero numerator detects equal points. -/
+theorem distance_num_eq_zero_iff (d : α → α → BinaryDistance)
+    (hval : ∀ a b, ((d a b).value : ℝ) = dist a b) (hden : ∀ a b, 0 < (d a b).den) (a b : α) :
+    (d a b).num = 0 ↔ a = b := by
+  rw [← (dist_eq_zero (x := a) (y := b)), ← hval]
+  have hd : (0 : ℝ) < (d a b).den := by exact_mod_cast hden a b
+  simp [BinaryDistance.value, div_eq_zero_iff, hd.ne']
+
 def binaryRepeated (d : α → α → BinaryDistance) (s : State α) (x : α) : Bool :=
   s.entries.any fun p => (d p.point x).num == 0
 
@@ -113,11 +132,8 @@ omit [DecidableEq α] in
 theorem binaryRepeated_iff (d : α → α → BinaryDistance) (s : State α) (x : α)
     (hval : ∀ a b, ((d a b).value : ℝ) = dist a b) (hden : ∀ a b, 0 < (d a b).den) :
     binaryRepeated d s x ↔ x ∈ s.tour := by
-  have hz (a : α) : (d a x).num = 0 ↔ a = x := by
-    rw [← (dist_eq_zero (x := a) (y := x)), ← hval]
-    have hd : (0 : ℝ) < (d a x).den := by exact_mod_cast hden a x
-    simp [BinaryDistance.value, div_eq_zero_iff, hd.ne']
-  simp only [binaryRepeated, List.any_eq_true, beq_iff_eq, hz, State.tour, List.mem_map]
+  simp only [binaryRepeated, List.any_eq_true, beq_iff_eq, distance_num_eq_zero_iff d hval hden,
+    State.tour, List.mem_map]
 
 def binaryOnlineStep (d : α → α → BinaryDistance) (B : ℕ) (previous : Option (State α)) (x : α) :
     Option (Option (State α)) :=
@@ -166,16 +182,38 @@ theorem binaryCore_eq (d : α → α → BinaryDistance) (B : ℕ) (xs : List α
     rw [ih]
     exact binaryOnlineStep_eq d B _ x hval hden hfit
 
+/-- The tour with its repeated requests, computed from distances only: each point `p` of `word`
+is written once for each arrival at distance zero from `p`. For an exact oracle this is
+`expand arrivals word` (`distanceExpand_eq`), which counts the arrivals with decidable equality
+of points. -/
+def distanceExpand (d : α → α → BinaryDistance) (arrivals word : List α) : List α :=
+  word.flatMap fun p => List.replicate (arrivals.countP fun y => (d p y).num == 0) p
+
+theorem distanceExpand_eq (d : α → α → BinaryDistance)
+    (hval : ∀ a b, ((d a b).value : ℝ) = dist a b) (hden : ∀ a b, 0 < (d a b).den)
+    (arrivals word : List α) : distanceExpand d arrivals word = expand arrivals word := by
+  unfold distanceExpand expand
+  congr 1
+  funext p
+  simp only [List.count]
+  congr 1
+  apply List.countP_congr
+  intro y _
+  simp only [beq_iff_eq]
+  exact (distance_num_eq_zero_iff d hval hden p y).trans eq_comm
+
 def binaryTour (d : α → α → BinaryDistance) (B : ℕ) (xs : List α) : Option (List α) :=
   (binaryCore d B xs).map fun
     | none => []
-    | some s => expand xs s.tour
+    | some s => distanceExpand d xs s.tour
 
 theorem binaryTour_eq (d : α → α → BinaryDistance) (B : ℕ) (xs : List α)
     (hval : ∀ a b, ((d a b).value : ℝ) = dist a b) (hden : ∀ a b, 0 < (d a b).den)
     (hfit : ∀ a b, (d a b).Fits B) :
     binaryTour d B xs = some (onlineTour xs) := by
-  rw [binaryTour, binaryCore_eq d B xs hval hden hfit]
-  rfl
+  rw [binaryTour, binaryCore_eq d B xs hval hden hfit, Option.map_some, onlineTour]
+  cases onlineCore xs with
+  | none => rfl
+  | some s => exact congrArg some (distanceExpand_eq d hval hden xs s.tour)
 
 end DeterministicInsertion

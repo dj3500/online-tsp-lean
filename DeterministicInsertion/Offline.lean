@@ -5,7 +5,7 @@ public import DeterministicInsertion.Bends
 public import DeterministicInsertion.Finish
 
 /-! The tour curve of an offline tour, regular sites, and the budget for exceptional sites
-(Definition 6.1, Lemma 6.7, and Theorem 6.2 of the paper). -/
+(Definition `def:regular`, Lemma `lem:empty`, and Theorem `thm:exceptional` of the paper). -/
 
 @[expose] public section
 

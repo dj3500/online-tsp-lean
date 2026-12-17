@@ -28,6 +28,9 @@ using only Mathlib and the short definitions below. They are proved in `Solution
 * `randomized_lower_bound` and `no_randomized_competitive_below_two`: no online algorithm for
   online metric TSP with arbitrary insertions, not even a randomized one, is better than
   `2`-competitive.
+* `randomized_array_space_lower_bound`: in the array model, not even a randomized algorithm can be
+  `c`-competitive with `n ^ (1 + 1 / (32 c + 3))` cells, so the exponent `1 + δ` of
+  `exists_competitive_online_array` cannot be replaced by `1 + o(1)`.
 
 ## Online metric TSP with arbitrary insertions
 
@@ -169,6 +172,28 @@ algorithm on `xs` is at least `2 - 3 / √m - 4 / m` times the length of `t`. Th
 `no_randomized_competitive_below_two` deduces that for every `C < 2` no randomized online
 algorithm is `C`-competitive: for some input `xs` and some tour `t` through its requests, the
 expected length of the tour of the algorithm on `xs` exceeds `C` times the length of `t`.
+
+## Space for randomized algorithms in the array model
+
+The theorem `randomized_array_space_lower_bound` shows that the number of cells in
+`exists_competitive_online_array` cannot be reduced to `n ^ (1 + o(1))`, not even by a randomized
+algorithm, already for requests on the real line. A randomized online algorithm in the array
+model for the horizon `n` is modeled by a probability space `Ω` with a probability measure `μ` and,
+for every outcome `ω`, a function `A ω` that maps the list `xs` of real numbers received so far to
+the contents of the array, with the properties 1 and 2 of `exists_competitive_online_array` for
+this horizon, except that every occupied cell must be smaller than `n ^ (1 + 1 / (32 * c + 3))`.
+(Property 3 is not needed for a lower bound.) The contents of the array on a fixed input take
+finitely many values; they are required to be a random variable in the sense that, for every
+input and all possible contents, the set of outcomes that produce these contents is measurable.
+The input is fixed in advance, without knowledge of the outcome `ω`.
+
+The theorem states that for every `c ≥ 1` there is an `n₀` such that for every horizon `n ≥ n₀`
+and every such algorithm there are an input `xs` of at most `n - 2` requests in `[0, 1]` and an
+ordering `t` of them such that the expected length of the path read from the array is larger than
+`c` times the length of `t`. So the algorithm is not `c`-competitive. Since the input has at most
+`n - 2` requests, all in `[0, 1]`, the requests `0` and `1` can still arrive after it, so this
+holds even when the optimum of the whole input is known in advance, as long as every prefix is
+compared with its own optimum.
 -/
 
 @[expose] public section
@@ -321,6 +346,32 @@ theorem no_randomized_competitive_below_two {C : ℝ} (hC : C < 2)
       Measurable fun ω => tourLength (A ω xs)) :
     ∃ (β : Type u) (_ : MetricSpace β) (xs t : List β), t.Perm xs ∧
       C * tourLength t < ∫ ω, tourLength (A ω xs) ∂μ := by
+  sorry
+
+open MeasureTheory in
+/-- **Space for randomized algorithms in the array model.** For every `c ≥ 1` there is an `n₀`
+such that for every horizon `n ≥ n₀` the following holds. Let `A` be a randomized online algorithm
+in the array model for `n` requests on the real line: for every outcome `ω` of the probability
+space `(Ω, μ)`, `A ω xs` is the list of pairs `(cell, request)` in the array after the requests
+`xs` have arrived; each arrival is written into one empty cell; the pairs are listed in
+increasing order of their cells, which are smaller than `n ^ (1 + 1 / (32 c + 3))`; the requests
+in the array are those received; and the contents of the array on every input are a random
+variable. Then there are an input `xs` of at most `n - 2` requests in `[0, 1]` and an ordering `t`
+of them such that the expected length of the path read from the array is larger than `c` times
+the length of `t`. See the module documentation. -/
+theorem randomized_array_space_lower_bound {c : ℝ} (hc : 1 ≤ c) :
+    ∃ n₀ : ℕ, ∀ n ≥ n₀,
+      ∀ {Ω : Type v} [MeasurableSpace Ω] (μ : Measure Ω) [IsProbabilityMeasure μ]
+        (A : Ω → List ℝ → List (ℕ × ℝ)),
+        (∀ (ω : Ω) (xs : List ℝ) (x : ℝ), xs.length < n →
+          ∃ k : ℕ, k ∉ (A ω xs).map Prod.fst ∧ (A ω (xs ++ [x])).Perm ((k, x) :: A ω xs)) →
+        (∀ (ω : Ω) (xs : List ℝ), xs.length ≤ n →
+          (A ω xs).Pairwise (fun a b => a.1 < b.1) ∧
+          (∀ a ∈ A ω xs, (a.1 : ℝ) < (n : ℝ) ^ (1 + 1 / (32 * c + 3))) ∧
+          ((A ω xs).map Prod.snd).Perm xs) →
+        (∀ (xs : List ℝ) (L : List (ℕ × ℝ)), MeasurableSet {ω | A ω xs = L}) →
+        ∃ xs t : List ℝ, xs.length + 2 ≤ n ∧ (∀ x ∈ xs, 0 ≤ x ∧ x ≤ 1) ∧ t.Perm xs ∧
+          c * linearLength t < ∫ ω, linearLength ((A ω xs).map Prod.snd) ∂μ := by
   sorry
 
 end OnlineTSP

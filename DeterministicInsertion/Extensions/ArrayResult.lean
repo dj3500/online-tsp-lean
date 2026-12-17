@@ -1,9 +1,11 @@
 module
 
-public import DeterministicInsertion.Extensions.ArrayComplexity
+public import DeterministicInsertion.Extensions.ArrayConstants
+public import DeterministicInsertion.Extensions.ArrayCost
 public import DeterministicInsertion.Extensions.ArrayRelabel
 
-/-! E2.1: one irrevocable write per arrival, with exact execution and polynomial work. -/
+/-! Theorem thm:array (Polynomial space): one irrevocable write per arrival, with exact execution
+and polynomial work. -/
 
 @[expose] public section
 
@@ -44,9 +46,14 @@ theorem arrayLayout_single_write {α : Type*} [MetricSpace α] [DecidableEq α] 
 
 universe u
 
-/-- Polynomial space for online metric TSP (Theorem E2.1). The comparisons to
+/-- Polynomial space for online metric TSP (Theorem thm:array). The comparisons to
 offline paths range over all permutations, not an optimal path supplied to the
-algorithm. The rational implementation uses the same irrevocable allocator. -/
+algorithm. The rational implementation uses the same irrevocable allocator, and its work on `n`
+arrivals, counted along its code (`arrayPrefixWork`), is at most `arrayPolynomial q n B`, a
+polynomial in `n` and `B` for fixed `q`, of degree `7` in `n` and `4` in `B`
+(`arrayPolynomial_le`). The parameter is `q = arrayParameter δ = ⌈3 / δ⌉`, and the constant is
+`C = arrayRatio q`; for `δ ≤ 1` it is at most `exp (144 / δ ^ 2)` (`arrayRatio_parameter_bounds`,
+which also shows that it is at least `exp (50 / δ ^ 2)`). -/
 theorem polynomial_array_online_tsp {δ : ℝ} (hδ : 0 < δ) :
     ∃ (q : ℕ) (C : ℝ), 0 < q ∧ 0 < C ∧
       (∀ {Y : Type u} [MetricSpace Y] [DecidableEq Y] (n : ℕ) (xs : List Y) (x : Y), xs.length < n →
@@ -65,14 +72,17 @@ theorem polynomial_array_online_tsp {δ : ℝ} (hδ : 0 < δ) :
         (∀ a b, ((d a b).value : ℝ) = dist a b) → (∀ a b, 0 < (d a b).den) →
           binaryArray d q n xs = some (arrayLayout q n xs) ∧
           ∀ B, (∀ a ∈ xs, ∀ b ∈ xs, (d a b).width ≤ B) →
-            arrayPrefixWork d q n B xs ≤ arrayPolynomial q n B) := by
-  obtain ⟨q,hq,hqδ⟩ := exists_exponent_parameter hδ
-  refine ⟨q,arrayRatio q,hq,arrayRatio_pos q,?_⟩
+            arrayPrefixWork d q n B xs ≤ arrayPolynomial q n B) ∧
+      (δ ≤ 1 → C ≤ Real.exp (144 / δ ^ 2)) := by
+  obtain ⟨hq, hqδ⟩ := arrayParameter_spec hδ
+  let q := arrayParameter δ
+  refine ⟨q, arrayRatio q, hq, arrayRatio_pos q, ?_⟩
   exact ⟨fun {_} [_] [_] _ xs x h => arrayLayout_single_write hq xs x h,
     fun {_} [_] [_] n _ hn hl => arrayLayout_valid q n hq hn hqδ hl,
     fun {_ _} [_] [_] [_] [_] n _ _ h => arrayLayout_relabel q n h,
     fun {_} [_] [_] _ xs d hn hl hval hden =>
       ⟨binaryArray_eq d hval hden hq hn xs,
-        fun _ h => arrayPrefixWork_polynomial d hval hden hq hn hl h⟩⟩
+        fun _ h => arrayPrefixWork_polynomial d hval hden hq hn hl h⟩,
+    fun hδ1 => (arrayRatio_parameter_bounds hδ hδ1).2⟩
 
 end DeterministicInsertion.Extension

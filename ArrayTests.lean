@@ -50,3 +50,25 @@ private meta def cells (a : StreamState ℕ) : Layout ℕ :=
   let l : List (CopyId ℕ) := [⟨0,0⟩,⟨0,1⟩]
   let read (r : List (CopyId ℕ)) := (C.sortedCells r 1).map fun a => (a.1.serial,a.2)
   read l == [(0,0),(1,2)] && read (l ++ [⟨1,2⟩]) == [(0,0),(2,1),(1,2)]
+
+-- The reviewer's example with a smaller perturbation: arrivals `0, 1, 2` with
+-- `d(0,1) = 5/4 + 2^-1024`, `d(0,2) = 5/4` and `d(1,2) = 1/2`. The third request becomes a
+-- child of `1`, whose parent is `0`, so the step compares `d(0,1)` with `d(0,2)`. Its charge
+-- covers the schoolbook cost of the two cross products of that side test, which exceeds
+-- `updateWork` at the width of the new row.
+private meta def sideDistance : ℕ → ℕ → BinaryDistance
+  | 0, 1 | 1, 0 => ⟨5 * 2 ^ 1024 + 4, 2 ^ 1026⟩
+  | 0, 2 | 2, 0 => ⟨5, 4⟩
+  | 1, 2 | 2, 1 => ⟨1, 2⟩
+  | _, _ => ⟨0, 1⟩
+
+#guard
+  let d := sideDistance
+  let side :=
+    mulCells (d 0 1).num.size (d 0 2).den.size + mulCells (d 0 2).num.size (d 0 1).den.size
+  match adaptiveBinaryCore d [0, 1], adaptiveBinaryCore d [0, 1, 2] with
+  | some (some s), some (some t) =>
+      t.entries.any (fun e => e.point == 2 && e.parent == some (1, 1)) &&
+      updateWork 2 (rowWidth d 2 s.entries) < side &&
+      side ≤ stepCells d 2 (pairWidth d [0, 1, 2]) (some s) 2
+  | _, _ => false

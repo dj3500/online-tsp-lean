@@ -17,8 +17,8 @@ noncomputable def batchCharge (g : ℕ) (b : Batch) : ℝ :=
 noncomputable def chargeSum (g : ℕ) (l : List Batch) : ℝ := (l.map (batchCharge g)).sum
 
 theorem batchConstant_nonneg (g : ℕ) : 0 ≤ batchConstant g := by
-  unfold batchConstant overflowConstant disorderConstant badConstant exceptionalConstant
-  positivity [chartConstant_pos 0, ε_pos, scale_pos (g : ℤ)]
+  unfold batchConstant overflowConstant disorderConstant
+  positivity [scale_pos (g : ℤ)]
 
 variable {α : Type*} [MetricSpace α] [DecidableEq α]
 
@@ -47,8 +47,8 @@ theorem rebuild_valid (g s : ℕ) (hg : 0 < g) {xs : List α} {b : Batch}
   have hN : 0 < N := hused.trans_le hcap
   have hl : r.length ≤ N := by rw [suffixSites_length, min_eq_left hlen]; exact hcap
   have hr : r ≠ [] := batch_nonempty_of_used hused hlen
-  have hlo : scale b.level ≤ P.offline.length := by rw [P.offline_length]; exact (scaleBand_spec hband).1
-  have hhi : P.offline.length < scale (b.level+1) := by rw [P.offline_length]; exact (scaleBand_spec hband).2
+  have hlo : scale b.level ≤ guideLength xs := (scaleBand_spec hband).1
+  have hhi : guideLength xs < scale (b.level+1) := (scaleBand_spec hband).2
   let a := P.occupied g N b.level r
   have he : rebuildBatch g s xs b = a := dite_eq_left hne
   have hp : a.word.Perm (suffix xs b.used) := by
@@ -58,12 +58,12 @@ theorem rebuild_valid (g s : ℕ) (hg : 0 < g) {xs : List α} {b : Batch}
     he ▸ P.occupied_fits hg hN b.level r hl hlo hhi, he ▸ hp, ?_⟩
   intro l hs
   rw [he, Layout.word_append]
-  have ht : batchConstant g * P.offline.length ≤ batchCharge g b := by
+  have ht : batchConstant g * guideLength xs ≤ batchCharge g b := by
     rw [batchCharge, mul_comm (3 / 2), mul_assoc]
     exact mul_le_mul_of_nonneg_left (hhi.le.trans_eq (scale_succ _)) (batchConstant_nonneg g)
   have hc : linearLength a.word ≤ batchCharge g b := by
     have h := P.batchRead_bound hg hN b.level r hr hl hlo hhi
-      (incoming := 0) (by linarith [P.offline.length_nonneg])
+      (incoming := 0) (by linarith [scale_pos b.level])
     rw [← P.occupied_word, zero_add] at h
     exact h.trans ht
   cases he' : l.word with
@@ -79,7 +79,7 @@ theorem rebuild_valid (g s : ℕ) (hg : 0 < g) {xs : List α} {b : Batch}
     | cons x r' =>
       have hlast : tail.getLastD p ∈ xs := hs _ (he'.symm ▸ List.getLastD_mem_cons)
       have hx : x ∈ xs := (List.drop_sublist ..).subset (hp.mem_iff.mp (ha.symm ▸ List.mem_cons_self))
-      have hd : dist (tail.getLastD p) x ≤ P.offline.length / 2 := by
+      have hd : dist (tail.getLastD p) x ≤ guideLength xs / 2 := by
         have h := P.diameter (P.site ⟨_,hlast⟩) (P.site ⟨x,hx⟩)
         rwa [P.site_point,P.site_point] at h
       have h := P.batchRead_bound hg hN b.level r hr hl hlo hhi hd
@@ -96,7 +96,7 @@ theorem rebuild_grow (g s : ℕ) {xs : List α} (x : α) (b : Batch) (hm : b.use
   rw [rebuildBatch, dite_eq_left h, rebuildBatch, dite_eq_left hn]
   apply (snapshot xs h).occupied_extend (snapshot (xs ++ [x]) hn) (List.prefix_append _ _)
   · exact suffixSites_grow xs b.used x hm
-  · rwa [Snapshot.offline_length]
+  · exact hhi
 
 namespace StreamState
 

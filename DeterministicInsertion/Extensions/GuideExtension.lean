@@ -108,10 +108,4 @@ theorem Runs.identityTree_extends {s t : State α} {xs ys : List α}
     hs.identityTree.Hom ht.identityTree h.node :=
   ⟨h.node_inj,h.root_eq,fun _ => rfl,fun p => hs.recordParent_extends ht h p,fun _ => rfl,fun _ _ => rfl⟩
 
-theorem Runs.levelTree_view {s : State α} {xs : List α} (h : Runs xs s)
-    {Y : Type*} [PseudoMetricSpace Y] (view : s.Node → Y)
-    (hd : ∀ p q, dist (view p) (view q) = dist p.val.point q.val.point) :
-    h.identityTree.Hom (h.levelTree view hd) id :=
-  ⟨fun _ _ h => h,rfl,fun _ => rfl,fun _ => rfl,fun _ => rfl,hd⟩
-
 end DeterministicInsertion

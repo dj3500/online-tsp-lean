@@ -108,11 +108,62 @@ theorem scanBinary_eq (d : α → α → BinaryDistance) (x : α) {B : ℕ} (ps 
     cases offer x p <;> exact ih (fun q hq => hfit q (List.mem_cons_of_mem _ hq))
       (fun q hq => hpos q (List.mem_cons_of_mem _ hq)) _
 
+omit [MetricSpace α] in
+theorem binaryOffer_spec {d : α → α → BinaryDistance} {x : α} {B : ℕ} {p : Entry α} {c : Offer α}
+    (h : binaryOffer d x B p = some c) : c.center = p ∧ c.level ∈ roundCandidates B := by
+  unfold binaryOffer at h
+  split at h
+  · exact absurd h (by simp)
+  · rename_i j hj
+    split at h
+    · cases h
+      exact ⟨rfl, List.mem_of_find?_eq_some hj⟩
+    · exact absurd h (by simp)
+
+omit [MetricSpace α] in
+/-- Without any assumption on `d`, the scan returns its starting offer or an offer of a scanned
+entry. -/
+theorem scanBinary_spec (d : α → α → BinaryDistance) (x : α) (B : ℕ) (ps : List (Entry α))
+    (base : Offer α) :
+    scanBinary d x B ps base = base ∨
+      ∃ p ∈ ps, binaryOffer d x B p = some (scanBinary d x B ps base) := by
+  induction ps generalizing base with
+  | nil => exact Or.inl rfl
+  | cons p ps ih =>
+    rw [scanBinary]
+    split
+    · rcases ih base with h | ⟨q, hq, h⟩
+      · exact Or.inl h
+      · exact Or.inr ⟨q, List.mem_cons_of_mem _ hq, h⟩
+    · rename_i c hc
+      have hnext (b : Offer α) (hb : b = c ∨ b = base) :
+          scanBinary d x B ps b = base ∨
+            ∃ q ∈ p :: ps, binaryOffer d x B q = some (scanBinary d x B ps b) := by
+        rcases ih b with h | ⟨q, hq, h⟩
+        · rcases hb with rfl | rfl
+          · exact Or.inr ⟨p, List.mem_cons_self, by rw [h]; exact hc⟩
+          · exact Or.inl h
+        · exact Or.inr ⟨q, List.mem_cons_of_mem _ hq, h⟩
+      split
+      · exact hnext c (Or.inl rfl)
+      · exact hnext base (Or.inr rfl)
+
 def binaryChild (d : α → α → BinaryDistance) (p : Entry α) (x : α) (age : ℕ) (j : ℤ) : Entry α :=
   let r := match p.parent with
     | none => true
     | some (a, _) => if (d a p.point).le (d a x) then p.right else !p.right
   ⟨x, age, j, some (p.point, p.age), r, p.address ++ branchKey r j age⟩
+
+omit [MetricSpace α] in
+theorem binaryChild_address (d : α → α → BinaryDistance) (p : Entry α) (x : α) (age : ℕ) (j : ℤ) :
+    ∃ r, (binaryChild d p x age j).address = p.address ++ [branchToken r j age] :=
+  ⟨_, rfl⟩
+
+omit [MetricSpace α] in
+@[simp] theorem binaryChild_key_length (d : α → α → BinaryDistance) (p : Entry α) (x : α) (age : ℕ)
+    (j : ℤ) : (binaryChild d p x age j).key.length = p.address.length + 2 := by
+  obtain ⟨r, hr⟩ := binaryChild_address d p x age j
+  simp [Entry.key, hr]
 
 theorem binaryChild_eq (d : α → α → BinaryDistance) (p : Entry α) (x : α) (age : ℕ) (j : ℤ)
     (hval : ∀ a b, ((d a b).value : ℝ) = dist a b) (hden : ∀ a b, 0 < (d a b).den) :
@@ -148,6 +199,20 @@ theorem binaryInsert_eq (d : α → α → BinaryDistance) {B : ℕ} (s : State 
   rw [binaryOffer_eq d x _ hval (hfit _ s.root_mem) (hpos _ s.root_mem), s.offer_root x hx]
   simp only [Option.map_some, scanBinary_eq d x s.entries hval hfit hpos, binaryChild_eq d _ _ _ _ hval hden]
   rfl
+
+omit [MetricSpace α] in
+/-- Without any assumption on `d`: the center chosen by `binaryInsert` is an entry of the state,
+and its level is one of the candidates of the search range. -/
+theorem binaryInsert_center {d : α → α → BinaryDistance} {B : ℕ} {s : State α} {x : α}
+    {start : Offer α} (h : binaryOffer d x B (Entry.root s.first) = some start) :
+    (scanBinary d x B s.entries start).center ∈ s.entries ∧
+      (scanBinary d x B s.entries start).level ∈ roundCandidates B := by
+  obtain ⟨hc, hl⟩ := binaryOffer_spec h
+  rcases scanBinary_spec d x B s.entries start with he | ⟨p, hp, he⟩
+  · rw [he, hc]
+    exact ⟨s.root_mem, hl⟩
+  · obtain ⟨hc', hl'⟩ := binaryOffer_spec he
+    exact ⟨hc' ▸ hp, hl'⟩
 
 def roundProbes (test : ℤ → Bool) : List ℤ → ℕ
   | [] => 0

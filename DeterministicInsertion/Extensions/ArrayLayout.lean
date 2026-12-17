@@ -97,7 +97,7 @@ theorem occupied_ordered (g N : ℕ) (j : ℤ) (batch : List P.Request) :
       rwa [← hx', ← hy']
 
 theorem occupied_fits {g N : ℕ} (hg : 0 < g) (hN : 0 < N) (j : ℤ) (batch : List P.Request)
-    (hb : batch.length ≤ N) (hlo : scale j ≤ P.offline.length) (hhi : P.offline.length < scale (j+1)) :
+    (hb : batch.length ≤ N) (hlo : scale j ≤ guideLength xs) (hhi : guideLength xs < scale (j+1)) :
     (P.occupied g N j batch).Fits (rootCopyBound g * branchCount g ^ batchDepth g N) := by
   intro a ha
   obtain ⟨p, hp, he⟩ := List.mem_filterMap.mp ha
@@ -111,7 +111,7 @@ theorem occupied_fits {g N : ℕ} (hg : 0 < g) (hN : 0 < N) (j : ℤ) (batch : L
 theorem occupied_extend {ys : List α} (Q : Snapshot ys) (h : xs <+: ys)
     (g N : ℕ) (j : ℤ) {l : List P.Request} {r : List Q.Request}
     (hb : l.map (fun x => (⟨x.1,h.sublist.subset x.2⟩ : Q.Request)) <+: r)
-    (hhi : Q.offline.length < scale (j+1)) :
+    (hhi : guideLength ys < scale (j+1)) :
     P.occupied g N j l ⊆ Q.occupied g N j r := by
   intro a ha
   obtain ⟨p, hp, he⟩ := List.mem_filterMap.mp ha

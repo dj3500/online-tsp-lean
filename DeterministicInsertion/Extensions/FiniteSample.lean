@@ -204,7 +204,8 @@ private theorem tour_of_cover (hY : IsPreconnected (univ : Set Y)) {u : ℝ} (hu
     (by simpa using ha) hk
   exact ⟨P, hP, ht, by simpa [listCycleLength, pathFrom] using hc⟩
 
-/-- Lemma E3.2, including the zero-cost samples of cardinality zero or one. -/
+/-- Lemma `lem:sample-tour` (a tour through a finite sample), including the zero-cost samples of
+cardinality zero or one. -/
 theorem finite_sample_tour [MeasurableSpace Y] [BorelSpace Y]
     (hY : IsPreconnected (univ : Set Y)) (hH : μH[1] (univ : Set Y) ≠ ⊤) (S : Finset Y) :
     ∃ P : List Y, P.Nodup ∧ P.toFinset = S ∧ listCycleLength P ≤ 8 * (μH[1] (univ : Set Y)).toReal := by

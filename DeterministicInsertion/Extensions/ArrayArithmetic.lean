@@ -16,43 +16,83 @@ def ratScale (j : ℤ) : ℚ := (binaryScale j).value
 @[simp] theorem ratScale_cast (j : ℤ) : (ratScale j : ℝ) = scale j := by
   simp [ratScale, scale]
 
-private theorem ceilRat_cast (x : ℚ) : ⌈x⌉₊ = ⌈(x : ℝ)⌉₊ := by
-  simp only [← Int.ceil_toNat, Rat.ceil_cast]
+/-- The ceiling of a quotient of natural numbers is an integer division. -/
+theorem ceil_natCast_div {a b : ℕ} (hb : 0 < b) : ⌈(a : ℝ) / b⌉₊ = (a + b - 1) / b := by
+  have hb' : (0 : ℝ) < b := by exact_mod_cast hb
+  apply le_antisymm
+  · apply Nat.ceil_le.mpr
+    rw [div_le_iff₀ hb']
+    have h := Nat.div_add_mod (a + b - 1) b
+    have hm := Nat.mod_lt (a + b - 1) hb
+    have : a ≤ (a + b - 1) / b * b := by
+      have := Nat.mul_comm b ((a + b - 1) / b)
+      omega
+    exact_mod_cast this
+  · have hc := Nat.le_ceil ((a : ℝ) / b)
+    rw [div_le_iff₀ hb'] at hc
+    have hc' : a ≤ ⌈(a : ℝ) / b⌉₊ * b := by exact_mod_cast hc
+    apply (Nat.div_le_iff_le_mul_add_pred hb).mpr
+    have := Nat.mul_comm b ⌈(a : ℝ) / b⌉₊
+    omega
 
-def binaryPreferred (g : ℕ) : ℕ := ⌈12 * ratScale g⌉₊
-def binaryOverflow (g : ℕ) : ℕ := ⌈2 * ratScale g⌉₊
+/-! The constants of the grouped tree are computed with integers: `F = 3 ^ g / 2 ^ g`, and a
+ceiling `⌈a / b⌉` of a quotient of natural numbers is the integer division `(a + b - 1) / b`. -/
+
+/-- `⌈12 F⌉ = ⌈12 * 3 ^ g / 2 ^ g⌉`, the number of preferred slots. -/
+def binaryPreferred (g : ℕ) : ℕ :=
+  let D := 2 ^ g
+  (12 * 3 ^ g + D - 1) / D
+
+/-- `⌈2 F⌉ = ⌈2 * 3 ^ g / 2 ^ g⌉`, the number of overflow slots. -/
+def binaryOverflow (g : ℕ) : ℕ :=
+  let D := 2 ^ g
+  (2 * 3 ^ g + D - 1) / D
+
 def binaryRadix (g : ℕ) : ℕ := binaryPreferred g + binaryOverflow g
 
+/-- The bound `⌈1 + 3 K_ovf / (2 ⌈2F⌉)⌉` on the copies of the root, where
+`K_ovf = 2 (15 F ^ 2 + F)`: since `15 F ^ 2 + F = (15 * 9 ^ g + 6 ^ g) / 4 ^ g`, it is
+`1 + ⌈3 (15 * 9 ^ g + 6 ^ g) / (4 ^ g ⌈2F⌉)⌉`. -/
 def binaryRootCopies (g : ℕ) : ℕ :=
-  let e : ℚ := 1 / 100000000
-  let exceptional := 3 + 18903 / e
-  let bad := 18 + 24 * (30 + 8193 * exceptional)
-  let chart := 8 * (30 + 8193 * (18903 / e))
-  let F := ratScale g
-  let disorder := 8 * F * (30 + g + (12 * F + 1) * (bad + chart * (g + 1) * 2 ^ g))
-  let overflow := 2 * (disorder + F)
-  ⌈1 + 3 * overflow / (2 * binaryOverflow g)⌉₊
+  let Y := 4 ^ g * binaryOverflow g
+  1 + (3 * (15 * 9 ^ g + 6 ^ g) + Y - 1) / Y
 
 @[simp] theorem binaryPreferred_eq (g : ℕ) : binaryPreferred g = preferredCount g := by
-  rw [binaryPreferred, ceilRat_cast]
-  push_cast
-  simp [preferredCount]
+  rw [binaryPreferred, preferredCount, scale, zpow_natCast, div_pow,
+    show (12 : ℝ) * ((3 : ℝ) ^ g / 2 ^ g) = ((12 * 3 ^ g : ℕ) : ℝ) / ((2 ^ g : ℕ) : ℝ) by
+      push_cast; ring, ceil_natCast_div (by positivity)]
 
 @[simp] theorem binaryOverflow_eq (g : ℕ) : binaryOverflow g = overflowCount g := by
-  rw [binaryOverflow, ceilRat_cast]
-  push_cast
-  simp [overflowCount]
+  rw [binaryOverflow, overflowCount, scale, zpow_natCast, div_pow,
+    show (2 : ℝ) * ((3 : ℝ) ^ g / 2 ^ g) = ((2 * 3 ^ g : ℕ) : ℝ) / ((2 ^ g : ℕ) : ℝ) by
+      push_cast; ring, ceil_natCast_div (by positivity)]
+
+theorem binaryOverflow_pos (g : ℕ) : 0 < binaryOverflow g := by
+  rw [binaryOverflow_eq]
+  exact Nat.ceil_pos.mpr (by positivity [scale_pos (g : ℤ)])
 
 @[simp] theorem binaryRadix_eq (g : ℕ) : binaryRadix g = branchCount g := by
   simp [binaryRadix, branchCount]
 
 @[simp] theorem binaryRootCopies_eq (g : ℕ) : binaryRootCopies g = rootCopyBound g := by
-  rw [binaryRootCopies]
-  rw [ceilRat_cast]
-  push_cast
-  simp only [ratScale_cast, binaryOverflow_eq, rootCopyBound, overflowConstant,
-    disorderConstant, badConstant, exceptionalConstant, chartConstant, ε, Nat.cast_zero,
-    add_zero, scale, zpow_zero, one_mul, mul_one, show (8192 : ℝ) + 1 = 8193 by norm_num]
+  have hb : (0 : ℝ) < binaryOverflow g := by exact_mod_cast binaryOverflow_pos g
+  have hY : 0 < 4 ^ g * binaryOverflow g := Nat.mul_pos (by positivity) (binaryOverflow_pos g)
+  rw [binaryRootCopies, rootCopyBound, overflowConstant, disorderConstant, ← binaryOverflow_eq]
+  have hF : scale (g : ℤ) = (6 : ℝ) ^ g / 4 ^ g := by
+    rw [scale, zpow_natCast, div_pow, show (6 : ℝ) = 3 * 2 by norm_num,
+      show (4 : ℝ) = 2 * 2 by norm_num, mul_pow, mul_pow]
+    field_simp
+  have hF2 : scale (g : ℤ) ^ 2 = (9 : ℝ) ^ g / 4 ^ g := by
+    rw [scale, zpow_natCast, div_pow, div_pow, ← pow_mul, ← pow_mul, mul_comm g 2, pow_mul,
+      pow_mul]
+    norm_num
+  have he : 1 + 3 * (2 * (15 * scale (g : ℤ) ^ 2 + scale (g : ℤ))) / (2 * (binaryOverflow g : ℝ)) =
+      1 + ((3 * (15 * 9 ^ g + 6 ^ g) : ℕ) : ℝ) / ((4 ^ g * binaryOverflow g : ℕ) : ℝ) := by
+    rw [hF2, hF]
+    have h4 : (0 : ℝ) < 4 ^ g := by positivity
+    push_cast
+    field_simp
+  rw [he, add_comm (1 : ℝ), Nat.ceil_add_one (by positivity), ceil_natCast_div hY, add_comm]
 
 def binaryCutoff (q : ℕ) : ℕ :=
   (1 + 8 * binaryRootCopies (7*q) * binaryRadix (7*q)) ^ q

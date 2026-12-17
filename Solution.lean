@@ -46,6 +46,12 @@ them with the corresponding definitions of the development.
   edges of `H_ρ`. The input is `DeterministicInsertion.LowerBound.input ρ` (the vertices, then
   the midpoints), and the shortest tour is `DeterministicInsertion.LowerBound.cycleTour ρ`, along
   `H_ρ`.
+* `randomized_array_space_lower_bound`: this is
+  `DeterministicInsertion.LowerBound.randomized_array_space_lower_bound`, which measures paths
+  with `DeterministicInsertion.LowerBound.spaceLinearLength`; the lemma
+  `linearLength_eq_spaceLinearLength` identifies it with `linearLength`. The bad input is built
+  in `DeterministicInsertion.LowerBound.ArraySpace` from the construction of Azar, Panigrahi and
+  Vardi, with an adversary that decides by expected values.
 
 The algorithms of the development take decidable equality on the metric space as an instance
 argument; here it is supplied by `Classical.decEq`.
@@ -245,5 +251,37 @@ theorem no_randomized_competitive_below_two {C : ℝ} (hC : C < 2)
       (fun ω => ⟨legal ω, perm ω, only_distances ω⟩)
       (fun xs => by simpa only [tourLength_eq_listCycleLength] using measurable xs)
   exact ⟨β, inferInstance, xs, t, ht, by simpa only [tourLength_eq_listCycleLength] using hE⟩
+
+theorem pathLength_eq_spacePathLength (a : ℝ) (l : List ℝ) :
+    pathLength a l = DeterministicInsertion.LowerBound.spacePathLength a l := by
+  induction l generalizing a with
+  | nil => rfl
+  | cons b l ih => simp only [pathLength, DeterministicInsertion.LowerBound.spacePathLength, ih]
+
+theorem linearLength_eq_spaceLinearLength (l : List ℝ) :
+    linearLength l = DeterministicInsertion.LowerBound.spaceLinearLength l := by
+  cases l with
+  | nil => rfl
+  | cons a l => exact pathLength_eq_spacePathLength a l
+
+open MeasureTheory in
+theorem randomized_array_space_lower_bound {c : ℝ} (hc : 1 ≤ c) :
+    ∃ n₀ : ℕ, ∀ n ≥ n₀,
+      ∀ {Ω : Type v} [MeasurableSpace Ω] (μ : Measure Ω) [IsProbabilityMeasure μ]
+        (A : Ω → List ℝ → List (ℕ × ℝ)),
+        (∀ (ω : Ω) (xs : List ℝ) (x : ℝ), xs.length < n →
+          ∃ k : ℕ, k ∉ (A ω xs).map Prod.fst ∧ (A ω (xs ++ [x])).Perm ((k, x) :: A ω xs)) →
+        (∀ (ω : Ω) (xs : List ℝ), xs.length ≤ n →
+          (A ω xs).Pairwise (fun a b => a.1 < b.1) ∧
+          (∀ a ∈ A ω xs, (a.1 : ℝ) < (n : ℝ) ^ (1 + 1 / (32 * c + 3))) ∧
+          ((A ω xs).map Prod.snd).Perm xs) →
+        (∀ (xs : List ℝ) (L : List (ℕ × ℝ)), MeasurableSet {ω | A ω xs = L}) →
+        ∃ xs t : List ℝ, xs.length + 2 ≤ n ∧ (∀ x ∈ xs, 0 ≤ x ∧ x ≤ 1) ∧ t.Perm xs ∧
+          c * linearLength t < ∫ ω, linearLength ((A ω xs).map Prod.snd) ∂μ := by
+  obtain ⟨n₀, h⟩ := DeterministicInsertion.LowerBound.randomized_array_space_lower_bound hc
+  refine ⟨n₀, ?_⟩
+  intro n hn Ω _ μ _ A hw hf hm
+  obtain ⟨xs, t, hl, h01, ht, hE⟩ := h n hn μ A hw hf hm
+  exact ⟨xs, t, hl, h01, ht, by simpa only [linearLength_eq_spaceLinearLength] using hE⟩
 
 end OnlineTSP

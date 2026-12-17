@@ -8,7 +8,7 @@ public import Mathlib.MeasureTheory.Integral.IntegrableOn
 /-!
 # No randomized online algorithm is better than `2`-competitive
 
-This file proves Theorem 13.2 of the paper: for `m ≥ 4` and every randomized online algorithm
+This file proves Theorem `thm:lower` of the paper: for `m ≥ 4` and every randomized online algorithm
 there is an input of `2 m` requests, with all distances in `{1/2, 1, 3/2, 2}` and a shortest tour
 of length `m`, on which the expected length of the final tour of the algorithm is at least
 `(2 - 3 / √m - 4 / m) m` (`randomized_lower_bound`). Hence no randomized online algorithm is
@@ -223,7 +223,7 @@ theorem sum_listCycleLength_ge (hA : IsOnlineAlgorithm A) (hm : 4 ≤ m) :
 
 /-! ### Randomized algorithms -/
 
-/-- **A lower bound for randomized algorithms** (Theorem 13.2). Let `m ≥ 4`, and let `A` be a
+/-- **A lower bound for randomized algorithms** (Theorem `thm:lower`). Let `m ≥ 4`, and let `A` be a
 randomized online algorithm: for every outcome `ω` of the probability space `(Ω, μ)`, `A ω` is a
 deterministic online algorithm, and the length of its tour on every input is a measurable
 function of `ω`. Then there are a metric space, an input `xs` of `2 m` distinct requests in it,

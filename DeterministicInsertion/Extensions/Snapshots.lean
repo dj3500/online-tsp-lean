@@ -13,6 +13,30 @@ namespace DeterministicInsertion.Extension
 
 variable {α : Type*} [MetricSpace α] [DecidableEq α]
 
+/-- `L_t`: the length of the tour of the guide after the arrivals `xs`. -/
+noncomputable def guideLength (xs : List α) : ℝ := listCycleLength (onlineTour xs)
+
+omit [DecidableEq α] in
+/-- A closed tour through two points is at least twice as long as their distance. -/
+theorem two_mul_dist_le_listCycleLength {x y : α} {l : List α} (hx : x ∈ l) (hy : y ∈ l) :
+    2 * dist x y ≤ listCycleLength l := by
+  have hpair (a b : α) : listCycleLength [a, b] = 2 * dist a b := by
+    simp only [listCycleLength, List.cons_append, List.nil_append, pathFrom, add_zero, dist_comm b a]
+    ring
+  obtain ⟨s, t, rfl⟩ := List.append_of_mem hx
+  rcases List.mem_append.mp hy with hy | hy
+  · have hsub : [y, x].Sublist (s ++ x :: t) :=
+      (List.singleton_sublist.mpr hy).append (List.singleton_sublist.mpr List.mem_cons_self)
+    have h := listCycleLength_sublist hsub
+    rwa [hpair, dist_comm] at h
+  · rcases List.mem_cons.mp hy with rfl | hy
+    · rw [dist_self, mul_zero]
+      exact listCycleLength_sublist (List.nil_sublist _)
+    · have hsub : [x, y].Sublist (s ++ x :: t) :=
+        ((List.singleton_sublist.mpr hy).cons_cons x).trans (List.sublist_append_right s _)
+      have h := listCycleLength_sublist hsub
+      rwa [hpair] at h
+
 structure Snapshot (xs : List α) where
   state : State α
   distinct : List α
@@ -77,54 +101,23 @@ theorem guideNodes_ordered : P.guideNodes.Pairwise (fun a b => P.tree.key a ≤ 
   simp only [guideNodes,List.getElem_map,List.getElem_attach]
   exact hk
 
-noncomputable def sites : Finset α := P.state.tour.toFinset
+/-- Repeated requests do not change the length of the guide: `L_t` is the length of the tour
+through the distinct locations. -/
+theorem tour_length : listCycleLength P.state.tour = guideLength xs := by
+  rw [guideLength, P.runs.tour, listCycleLength_expand xs P.state.tour (fun _ hx => P.points.mp hx)]
 
-noncomputable def offline : OfflineTour P.sites where
-  first := P.state.tour.headD P.state.first
-  rest := P.state.tour.tail
-  vertices := by
-    intro x
-    have hne : P.state.tour ≠ [] := by
-      intro he
-      have h : P.state.first ∈ P.state.tour :=
-        List.mem_map.mpr ⟨Entry.root P.state.first,P.state.root_mem,rfl⟩
-      exact List.not_mem_nil (he ▸ h)
-    have he : P.state.tour.headD P.state.first :: P.state.tour.tail = P.state.tour := by
-      cases ht : P.state.tour with
-      | nil => exact (hne ht).elim
-      | cons a r => rfl
-    rw [he]
-    exact List.mem_toFinset.symm
+theorem guide_length : listCycleLength (P.guideNodes.map P.tree.point) = guideLength xs := by
+  rw [P.guideNodes_points, P.tour_length]
 
-theorem offline_length : P.offline.length = listCycleLength (onlineTour xs) := by
-  rw [P.runs.tour,listCycleLength_expand xs P.state.tour (fun _ hx => P.points.mp hx)]
-  have hne : P.state.tour ≠ [] := by
-    have hm : P.state.first ∈ P.state.tour := List.mem_map.mpr ⟨_,P.state.root_mem,rfl⟩
-    exact fun h => List.not_mem_nil (h ▸ hm)
-  change pathFrom (P.state.tour.headD P.state.first)
-    (P.state.tour.tail ++ [P.state.tour.headD P.state.first]) = listCycleLength P.state.tour
-  cases he : P.state.tour with
-  | nil => exact (hne he).elim
-  | cons p l => rfl
-
-theorem vertex_mem (p : P.state.Node) : P.tree.point p ∈ P.sites :=
-  List.mem_toFinset.mpr (List.mem_map.mpr ⟨p.1,State.mem_records.mp p.2,rfl⟩)
-
-noncomputable def embeddedTree : LevelTree P.state.Node (P.sites → ℝ) :=
-  P.runs.distinct.levelTree (fun p => distanceVertex P.sites (P.tree.point p))
-    (fun p _ => distanceVertex_eq _ (P.vertex_mem p))
-
-theorem viewHom : P.tree.Hom P.embeddedTree id :=
-  P.runs.distinct.levelTree_view _ (fun p _ => distanceVertex_eq _ (P.vertex_mem p))
-
+/-- Any two sites of the guide are at distance at most `L/2`. -/
 theorem diameter (p q : P.state.Node) :
-    dist (P.tree.point p) (P.tree.point q) ≤ P.offline.length / 2 := by
-  have hp := P.offline.sites_in_walk (P.offline.mem_sites.mpr ⟨_,P.vertex_mem p,rfl⟩)
-  have hq := P.offline.sites_in_walk (P.offline.mem_sites.mpr ⟨_,P.vertex_mem q,rfl⟩)
-  have he := closed_walk_diameter P.offline.closed P.offline.frame.speed hp hq
-  rwa [distanceVertex_eq _ (P.vertex_mem p)] at he
+    dist (P.tree.point p) (P.tree.point q) ≤ guideLength xs / 2 := by
+  have h := two_mul_dist_le_listCycleLength (List.mem_map_of_mem (f := P.tree.point) (P.guideNodes_all p))
+    (List.mem_map_of_mem (f := P.tree.point) (P.guideNodes_all q))
+  rw [P.guide_length] at h
+  linarith
 
-theorem only_root_high {j : ℤ} (h : P.offline.length < scale (j+1)) :
+theorem only_root_high {j : ℤ} (h : guideLength xs < scale (j+1)) :
     ∀ p, P.tree.At j p → p = P.tree.root := by
   intro p hp
   by_contra hn

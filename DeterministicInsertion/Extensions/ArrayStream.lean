@@ -169,8 +169,6 @@ end StreamState
 
 variable {α : Type*} [MetricSpace α] [DecidableEq α]
 
-noncomputable def guideLength (xs : List α) : ℝ := listCycleLength (onlineTour xs)
-
 noncomputable def guideBand (xs : List α) : Option ℤ := scaleBand (guideLength xs)
 
 def suffix (xs : List α) (m : ℕ) : List α := xs.drop (xs.length - m)

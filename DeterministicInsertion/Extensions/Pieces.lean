@@ -35,13 +35,6 @@ theorem linearLength_le_cycle (l : List Y) : linearLength l ≤ listCycleLength 
     rw [pathFrom_append_last]
     exact le_add_of_nonneg_right (pathFrom_nonneg _ _)
 
-theorem linearLength_map_isometricOn {Z : Type*} [PseudoMetricSpace Z] (f : Y → Z) (l : List Y)
-    (h : ∀ a ∈ l, ∀ b ∈ l, dist (f a) (f b) = dist a b) :
-    linearLength (l.map f) = linearLength l := by
-  cases l with
-  | nil => rfl
-  | cons a r => exact pathFrom_map_isometricOn f a r h
-
 theorem cycle_le_twice_linearLength (l : List Y) : listCycleLength l ≤ 2 * linearLength l := by
   cases l with
   | nil => simp [listCycleLength, linearLength]
@@ -173,7 +166,8 @@ private theorem join_decomposition (a : Piece Y) (l : List (Piece Y)) {d : ℝ}
     simp only [join_cons, length_append, List.map_cons, List.sum_cons, List.length_cons, Nat.cast_succ]
     exact ⟨by linarith [dist_nonneg (x := a.last) (y := (b.join l).first)], by linarith [h a.last ha _ hb]⟩
 
-/-- Lemma E2.5(c); (a) and (b) are `delta_trans` and `delta_join`. -/
+/-- Lemma lem:pieces (Rearranging pieces), part (c); parts (a) and (b) are `delta_trans` and
+`delta_join`. -/
 theorem delta_permute (a a' : Piece Y) (l l' : List (Piece Y)) {d : ℝ}
     (hp : (a :: l).Perm (a' :: l'))
     (hdiam : ∀ x ∈ (a.join l).word, ∀ y ∈ (a.join l).word, dist x y ≤ d) :
