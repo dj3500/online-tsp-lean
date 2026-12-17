@@ -184,8 +184,9 @@ theorem chart_failure_drop_at {γ : ℝ → α} (hγ : Continuous γ) {L R e : �
       rw [dist_comm ((P j).path u) (↑(root j) : α)] at h₀
       dsimp [s]
       linarith [hclose i t ht, hclose j u hu]
-  have hpay := coverPrice_passage_packets I Z (fun i => center i) (fun i => radius i)
-    (fun i => P i) (r := 512 * R + s) (b := 4096 * R)
+  have hpay := coverPrice_passage_packets I Z (fun i => (P i).path) (fun i => (P i).left)
+    (fun i => (P i).right) (fun i => (P i).ordered) (fun i => (P i).cont) (fun i => (P i).mem)
+    (r := 512 * R + s) (b := 4096 * R)
     (by positivity) (by dsimp [s]; linarith) (by dsimp [s]; linarith)
     hdis (fun i => ⟨root i, (root i).2, fun t ht => add_le_add (hclose i t ht) (le_refl s)⟩) hne
   have hspan : (1024 * R - e / 100 + e / 8) * Z.card ≤

@@ -29,8 +29,9 @@ using only Mathlib and the short definitions below. They are proved in `Solution
   online metric TSP with arbitrary insertions, not even a randomized one, is better than
   `2`-competitive.
 * `randomized_array_space_lower_bound`: in the array model, not even a randomized algorithm can be
-  `c`-competitive with `n ^ (1 + 1 / (32 c + 3))` cells, so the exponent `1 + δ` of
-  `exists_competitive_online_array` cannot be replaced by `1 + o(1)`.
+  `c`-competitive with `n ^ (1 + 1 / (32 c + 3))` cells, already on inputs of `n` distinct
+  requests in `[0, 1]` when only the final array is compared with the optimum, so the exponent
+  `1 + δ` of `exists_competitive_online_array` cannot be replaced by `1 + o(1)`.
 
 ## Online metric TSP with arbitrary insertions
 
@@ -188,12 +189,16 @@ input and all possible contents, the set of outcomes that produce these contents
 The input is fixed in advance, without knowledge of the outcome `ω`.
 
 The theorem states that for every `c ≥ 1` there is an `n₀` such that for every horizon `n ≥ n₀`
-and every such algorithm there are an input `xs` of at most `n - 2` requests in `[0, 1]` and an
-ordering `t` of them such that the expected length of the path read from the array is larger than
-`c` times the length of `t`. So the algorithm is not `c`-competitive. Since the input has at most
-`n - 2` requests, all in `[0, 1]`, the requests `0` and `1` can still arrive after it, so this
-holds even when the optimum of the whole input is known in advance, as long as every prefix is
-compared with its own optimum.
+and every such algorithm there are an input `xs` of exactly `n` distinct requests, all in
+`[0, 1]`, and an ordering `t` of them such that the expected length of the path read from the
+array after all `n` requests have arrived is larger than `c` times the length of `t`. So the
+algorithm is not `c`-competitive, even when only the final array, after the whole input, is
+compared with the optimum. The formal development also proves a variant in which every prefix of
+the input is compared with its own optimum: then the lower bound holds even if the algorithm knows
+in advance that the input consists of `n` distinct requests in `[0, 1]` among which are `0` and
+`1`, so that the optimum of the whole input is known to be `1`
+(`DeterministicInsertion.LowerBound.randomized_array_space_lower_bound_known_optimum`); that
+statement is not part of this file.
 -/
 
 @[expose] public section
@@ -356,9 +361,10 @@ space `(Ω, μ)`, `A ω xs` is the list of pairs `(cell, request)` in the array 
 `xs` have arrived; each arrival is written into one empty cell; the pairs are listed in
 increasing order of their cells, which are smaller than `n ^ (1 + 1 / (32 c + 3))`; the requests
 in the array are those received; and the contents of the array on every input are a random
-variable. Then there are an input `xs` of at most `n - 2` requests in `[0, 1]` and an ordering `t`
-of them such that the expected length of the path read from the array is larger than `c` times
-the length of `t`. See the module documentation. -/
+variable. Then there are an input `xs` of exactly `n` distinct requests in `[0, 1]` and an
+ordering `t` of them such that the expected length of the path read from the array after all the
+requests of `xs` have arrived is larger than `c` times the length of `t`. See the module
+documentation. -/
 theorem randomized_array_space_lower_bound {c : ℝ} (hc : 1 ≤ c) :
     ∃ n₀ : ℕ, ∀ n ≥ n₀,
       ∀ {Ω : Type v} [MeasurableSpace Ω] (μ : Measure Ω) [IsProbabilityMeasure μ]
@@ -370,7 +376,7 @@ theorem randomized_array_space_lower_bound {c : ℝ} (hc : 1 ≤ c) :
           (∀ a ∈ A ω xs, (a.1 : ℝ) < (n : ℝ) ^ (1 + 1 / (32 * c + 3))) ∧
           ((A ω xs).map Prod.snd).Perm xs) →
         (∀ (xs : List ℝ) (L : List (ℕ × ℝ)), MeasurableSet {ω | A ω xs = L}) →
-        ∃ xs t : List ℝ, xs.length + 2 ≤ n ∧ (∀ x ∈ xs, 0 ≤ x ∧ x ≤ 1) ∧ t.Perm xs ∧
+        ∃ xs t : List ℝ, xs.length = n ∧ xs.Nodup ∧ (∀ x ∈ xs, 0 ≤ x ∧ x ≤ 1) ∧ t.Perm xs ∧
           c * linearLength t < ∫ ω, linearLength ((A ω xs).map Prod.snd) ∂μ := by
   sorry
 

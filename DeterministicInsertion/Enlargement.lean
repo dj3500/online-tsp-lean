@@ -4,7 +4,9 @@ public import DeterministicInsertion.Covers
 
 /-! Packing near anchors (Lemma `lem:enlargement` of the paper, `enlargement` here), with the
 passage and cover-replacement estimates that it uses (Lemmas `lem:passages` and `lem:replacement`
-of the paper). -/
+of the paper). Lemma `lem:replacement` (Replacing paths by balls) is `path_replacement`, for
+arbitrary continuous paths in the image of a curve, and `coverPrice_passage_packets` is its
+covering argument for paths in a set with finite covers. -/
 
 @[expose] public section
 
@@ -50,25 +52,31 @@ theorem exists_localPassage (γ : ℝ → α) (hγ : Continuous γ) {L r : ℝ} 
   · rw [h₀]
     exact hpass.right_eq.ge
 
+/-- The covering argument of Lemma `lem:replacement` (Replacing paths by balls), for finitely many
+continuous paths `path i` on intervals `[left i, right i]` in a set `S` that has a finite cover by
+sets of diameter at most `s`. Let `s ≤ b` and `r ≥ 0` with `2r ≤ b`, let points of different paths
+be more than `s` apart, and let every path lie within distance `r - s` of some point of the finite
+set `A`. Then `∑_i d(path i (left i), path i (right i)) ≤ H_s(S) - H_b(S) + 2r|A|`.
+`path_replacement` is the statement of the paper, for the image of a curve. -/
 theorem coverPrice_passage_packets {ι : Type*} {S : Set α} {s r b : ℝ}
-    (I : Finset ι) (A : Finset α) (center : I → α) (radius : I → ℝ)
-    (P : ∀ i : I, LocalPassage S (center i) (radius i))
+    (I : Finset ι) (A : Finset α) (path : I → ℝ → α) (left right : I → ℝ)
+    (hord : ∀ i, left i ≤ right i) (hcont : ∀ i, ContinuousOn (path i) (Icc (left i) (right i)))
+    (hmem : ∀ i, ∀ t ∈ Icc (left i) (right i), path i t ∈ S)
     (hr : 0 ≤ r) (hs : s ≤ b) (hb : 2 * r ≤ b)
-    (hsep : ∀ i j : I, i ≠ j → ∀ t ∈ Icc (P i).left (P i).right,
-      ∀ u ∈ Icc (P j).left (P j).right, s < dist ((P i).path t) ((P j).path u))
-    (hnear : ∀ i : I, ∃ a ∈ A, ∀ t ∈ Icc (P i).left (P i).right,
-      dist a ((P i).path t) + s ≤ r)
+    (hsep : ∀ i j : I, i ≠ j → ∀ t ∈ Icc (left i) (right i),
+      ∀ u ∈ Icc (left j) (right j), s < dist (path i t) (path j u))
+    (hnear : ∀ i : I, ∃ a ∈ A, ∀ t ∈ Icc (left i) (right i), dist a (path i t) + s ≤ r)
     (hne : (coverCosts S s).Nonempty) :
-    ∑ i ∈ I.attach, dist ((P i).path (P i).left) ((P i).path (P i).right) ≤
+    ∑ i ∈ I.attach, dist (path i (left i)) (path i (right i)) ≤
       coverPrice S s - coverPrice S b + 2 * r * A.card := by
   classical
   have hle : coverPrice S b +
-      (∑ i ∈ I.attach, dist ((P i).path (P i).left) ((P i).path (P i).right)) -
+      (∑ i ∈ I.attach, dist (path i (left i)) (path i (right i))) -
       2 * r * A.card ≤ coverPrice S s := by
     refine le_csInf hne ?_
     rintro w ⟨C, hC, rfl⟩
     let used := fun i : I => C.filter (fun c =>
-      ∃ t ∈ Icc (P i).left (P i).right, (P i).path t ∈ c.points)
+      ∃ t ∈ Icc (left i) (right i), path i t ∈ c.points)
     let U := I.attach.biUnion used
     have hU : U ⊆ C := by
       intro c hc
@@ -82,13 +90,13 @@ theorem coverPrice_passage_packets {ι : Type*} {S : Set α} {s r b : ℝ}
       obtain ⟨_, u, hu, huc⟩ := Finset.mem_filter.mp hcj
       exact (not_le_of_gt (hsep i j hij t ht u hu))
         (((hC.2 c hc).1.2 _ htc _ huc).trans (hC.2 c hc).2)
-    have hcost : ∑ i ∈ I.attach, dist ((P i).path (P i).left) ((P i).path (P i).right) ≤
+    have hcost : ∑ i ∈ I.attach, dist (path i (left i)) (path i (right i)) ≤
         ∑ c ∈ U, c.cost := by
       rw [Finset.sum_biUnion hrooms]
-      refine Finset.sum_le_sum fun i _ => cover_passage_cost (s := s) (P i).ordered (P i).cont ?_
+      refine Finset.sum_le_sum fun i _ => cover_passage_cost (s := s) (hord i) (hcont i) ?_
       constructor
       · rintro p ⟨t, ht, rfl⟩
-        obtain ⟨c, hc, htc⟩ := hC.1 _ ((P i).mem t ht)
+        obtain ⟨c, hc, htc⟩ := hC.1 _ (hmem i t ht)
         exact ⟨c, Finset.mem_filter.mpr ⟨hc, t, ht, htc⟩, htc⟩
       · exact fun c hc => hC.2 c (Finset.mem_filter.mp hc).1
     have hreplace : ∀ c ∈ U, ∃ a ∈ A, c.points ⊆ Metric.closedBall a r := by
@@ -100,13 +108,38 @@ theorem coverPrice_passage_packets {ι : Type*} {S : Set α} {s r b : ℝ}
       intro x hx
       have h₀ := (hC.2 c hc).1.2 _ htc x hx
       have h₁ := (hC.2 c hc).2
-      have h₂ := dist_triangle a ((P i).path t) x
+      have h₂ := dist_triangle a (path i t) x
       rw [dist_comm a x] at h₂
       change dist x a ≤ r
       linarith [hai t ht]
     have hprice := coverPrice_le_replacing hC hU A id hr hs hb hreplace
     linarith
   linarith
+
+/-- **Lemma `lem:replacement` (Replacing paths by balls)**, as stated in the paper. Let `Γ` be the
+image of a `1`-Lipschitz curve `γ` on `[0, L]` (such as the tour curve), let `0 < s ≤ b` and
+`r ≥ 0` with `2r ≤ b`, and let `ψ_i` (`i ∈ ι`, a finite type) be continuous paths in `Γ`,
+parametrized by `[0, 1]`, such that points of different paths are more than `s` apart. Let `A` be
+a finite set such that each path `ψ_i` lies within distance `r - s` of some point of `A`. Then
+`∑_i d(ψ_i(0), ψ_i(1)) ≤ H_s(Γ) - H_b(Γ) + 2r|A|`, where `H_s` is `coverPrice`. -/
+theorem path_replacement {ι : Type*} [Fintype ι] {γ : ℝ → α} {L s r b : ℝ} (hL : 0 ≤ L)
+    (hγ : ∀ t ∈ Icc (0 : ℝ) L, ∀ u ∈ Icc (0 : ℝ) L, dist (γ t) (γ u) ≤ |t - u|)
+    (hs : 0 < s) (hsb : s ≤ b) (hr : 0 ≤ r) (hb : 2 * r ≤ b) (A : Finset α) (ψ : ι → ℝ → α)
+    (hc : ∀ i, ContinuousOn (ψ i) (Icc 0 1)) (hin : ∀ i, ψ i '' Icc 0 1 ⊆ γ '' Icc 0 L)
+    (hsep : ∀ i j, i ≠ j → ∀ x ∈ ψ i '' Icc 0 1, ∀ y ∈ ψ j '' Icc 0 1, s < dist x y)
+    (hnear : ∀ i, ∃ a ∈ A, ∀ x ∈ ψ i '' Icc 0 1, dist a x ≤ r - s) :
+    ∑ i, dist (ψ i 0) (ψ i 1) ≤
+      coverPrice (γ '' Icc 0 L) s - coverPrice (γ '' Icc 0 L) b + 2 * r * A.card := by
+  have h := coverPrice_passage_packets Finset.univ A (fun i => ψ i.1) (fun _ => 0) (fun _ => 1)
+    (fun _ => zero_le_one) (fun i => hc i.1) (fun i t ht => hin i.1 (mem_image_of_mem _ ht))
+    hr hsb hb
+    (fun i j hij t ht u hu => hsep i.1 j.1 (fun he => hij (Subtype.ext he)) _
+      (mem_image_of_mem _ ht) _ (mem_image_of_mem _ hu))
+    (fun i => by
+      obtain ⟨a, ha, hai⟩ := hnear i.1
+      exact ⟨a, ha, fun t ht => le_sub_iff_add_le.mp (hai _ (mem_image_of_mem _ ht))⟩)
+    ((walk_coverPrices γ hL hγ).1 s hs)
+  rwa [Finset.sum_attach Finset.univ fun i => dist (ψ i 0) (ψ i 1)] at h
 
 private theorem enlargement_with_passages {S : Set α} {R K : ℝ} (hR : 0 < R) (hK : 1 ≤ K)
     (T A : Finset α)
@@ -122,7 +155,9 @@ private theorem enlargement_with_passages {S : Set α} {R K : ℝ} (hR : 0 < R) 
   have hr : 0 ≤ r := mul_nonneg (by linarith) hR.le
   have hrb : 2 * r = b := by dsimp [r, b]; ring
   have hsb : R / 16 ≤ b := by dsimp [b]; nlinarith
-  have hd := coverPrice_passage_packets T A Subtype.val (fun _ => R / 8) P hr hsb hrb.le
+  have hd := coverPrice_passage_packets T A (fun z => (P z).path) (fun z => (P z).left)
+    (fun z => (P z).right) (fun z => (P z).ordered) (fun z => (P z).cont) (fun z => (P z).mem)
+    hr hsb hrb.le
     (by
       intro x y hxy t ht u hu
       have hfar := hsep x.2 y.2 (fun he => hxy (Subtype.ext he))

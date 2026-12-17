@@ -2,7 +2,9 @@ module
 
 public import DeterministicInsertion.Algorithm
 
-/-! Finite-sum versions of the geometric-scale and price-drop budgets. -/
+/-! Finite-sum versions of the geometric-scale and price-drop budgets, among them the geometric
+sums of Lemma `lem:geometric` (Geometric sums): parts (a) to (d) are `sum_scale_range`,
+`sum_scale_at_most`, `sum_scale_below`, and `sum_scale_shifted_weight`. -/
 
 @[expose] public section
 
@@ -61,6 +63,8 @@ theorem sum_price_drops (G : ℤ → ℝ) {L : ℝ}
         exact sub_nonneg.mpr (hm (by omega))
     _ ≤ (k : ℝ) * L := sum_price_drops_range (fun i => G (a + i)) (fun _ => h₀ _) (fun _ => hL _) _ _
 
+/-- Lemma `lem:geometric` (Geometric sums), part (a), for the levels `j - n < i ≤ j`:
+`∑_{i < n} r_{j-i} = 3 (r_j - r_{j-n})`. -/
 theorem sum_scale_range (j : ℤ) (n : ℕ) :
     ∑ i ∈ range n, scale (j - i) = 3 * (scale j - scale (j - n)) := by
   have h (i : ℕ) : scale (j - i) = 3 * (scale (j - i) - scale (j - ↑(i + 1))) := by
@@ -73,6 +77,8 @@ theorem sum_scale_range (j : ℤ) (n : ℕ) :
       exact sum_congr rfl fun i _ => h i
     _ = _ := by rw [sum_range_sub' (fun i => scale (j - i)) n]; simp
 
+/-- Lemma `lem:geometric` (Geometric sums), part (b): if all elements of the finite set `J` are at
+most `j`, then `∑_{i ∈ J} r_i ≤ 3 r_j`. -/
 theorem sum_scale_at_most (J : Finset ℤ) {j : ℤ} (hj : ∀ i ∈ J, i ≤ j) :
     ∑ i ∈ J, scale i ≤ 3 * scale j := by
   classical
@@ -101,6 +107,8 @@ theorem sum_scale_at_most (J : Finset ℤ) {j : ℤ} (hj : ∀ i ∈ J, i ≤ j)
         exact (scale_pos _).le
     _ ≤ 3 * scale j := by rw [sum_scale_range]; linarith [scale_pos (j - n)]
 
+/-- Lemma `lem:geometric` (Geometric sums), part (c), for every `D ≥ 0`: if `r_j < D` for all
+`j ∈ J`, then `∑_{j ∈ J} r_j ≤ 3 D`. -/
 theorem sum_scale_below (J : Finset ℤ) {D : ℝ} (hD : 0 ≤ D)
     (h : ∀ j ∈ J, scale j < D) : ∑ j ∈ J, scale j ≤ 3 * D := by
   rcases hD.eq_or_lt with rfl | hp
@@ -119,6 +127,23 @@ theorem sum_scale_bounded (J : Finset ℤ) {L : ℝ} (hL : 0 ≤ L)
   · simp [he, hL]
   exact (sum_scale_at_most J (fun j hj => J.le_max' j hj)).trans
     (mul_le_mul_of_nonneg_left (h _ (J.max'_mem hp)) (by norm_num))
+
+/-- **Lemma `lem:geometric` (Geometric sums), part (d).** If `J` is a finite set of integers and
+`a_j ≥ 0` for `j ∈ J`, then `∑_{j ∈ J, j - 1 ∈ J} r_j a_{j-1} ≤ (3/2) ∑_{j ∈ J} r_j a_j`: substitute
+`i = j - 1` and use `r_{i+1} = (3/2) r_i`. -/
+theorem sum_scale_shifted_weight (J : Finset ℤ) (a : ℤ → ℝ) (ha : ∀ j ∈ J, 0 ≤ a j) :
+    ∑ j ∈ J.filter (fun j => j - 1 ∈ J), scale j * a (j - 1) ≤
+      (3 / 2) * ∑ j ∈ J, scale j * a j := by
+  rw [mul_sum]
+  refine sum_le_sum_of_injOn (fun j => j - 1)
+    (fun x _ y _ he => by change x - 1 = y - 1 at he; omega) ?_ ?_ ?_
+  · intro i hi
+    obtain ⟨j, hj, rfl⟩ := mem_image.mp hi
+    exact (mem_filter.mp hj).2
+  · intro j _
+    rw [scale_pred]
+    exact le_of_eq (by ring)
+  · exact fun j hj _ => by positivity [scale_pos j, ha j hj]
 
 theorem sum_rescaled_price_drops (G : ℝ → ℝ) {L c C : ℝ}
     (h₀ : ∀ s, 0 < s → 0 ≤ G s) (hL : ∀ s, 0 < s → G s ≤ L)

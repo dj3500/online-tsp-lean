@@ -25,6 +25,8 @@ theorem competitiveConstant_pos : 0 < competitiveConstant := by
 variable {V β : Type*} [Fintype V] [PseudoMetricSpace β]
 
 omit [PseudoMetricSpace β] in
+/-- Lemma `lem:geometric` (Geometric sums), part (d), for the weights `a_j = |Z j|`
+(`sum_scale_shifted_weight`). -/
 private theorem shifted_source_weight (J : Finset ℤ) (Z : ℤ → Finset β) :
     ∑ j ∈ J, scale j * (if j - 1 ∈ J then Z (j - 1) else ∅).card ≤
       (3 / 2) * ∑ j ∈ J, scale j * (Z j).card := by
@@ -33,18 +35,7 @@ private theorem shifted_source_weight (J : Finset ℤ) (Z : ℤ → Finset β) :
     _ = ∑ j ∈ J.filter (fun j => j - 1 ∈ J), scale j * (Z (j - 1)).card := by
       rw [sum_filter]
       exact sum_congr rfl fun j _ => by by_cases h : j - 1 ∈ J <;> simp [h]
-    _ ≤ ∑ j ∈ J, (3 / 2) * (scale j * (Z j).card) := by
-      refine sum_le_sum_of_injOn (fun j => j - 1)
-        (fun a _ b _ he => by change a - 1 = b - 1 at he; omega) ?_ ?_ ?_
-      · intro i hi
-        obtain ⟨j, hj, rfl⟩ := mem_image.mp hi
-        exact (mem_filter.mp hj).2
-      · intro j _
-        rw [scale_pred]
-        ring_nf
-        exact le_rfl
-      · exact fun j _ _ => by positivity [scale_pos j]
-    _ = _ := (mul_sum ..).symm
+    _ ≤ _ := sum_scale_shifted_weight J (fun j => ((Z j).card : ℝ)) fun _ _ => Nat.cast_nonneg _
 
 theorem exit_sources_weight (F : TourFrame β) (T : LevelTree V β) (lo top : ℤ)
     (hsite : ∀ p, T.point p ∈ F.sites)
@@ -207,9 +198,17 @@ theorem frame_cycle_competitive (F : TourFrame β) (T : LevelTree V β)
     simpa only [competitiveConstant, Nat.cast_ofNat, show (2 : ℝ) * 5000 + 1 = 10001 by norm_num]
       using hfinal
 
+/-- **Corollary `cor:exc-nets` (Exceptional nets).** For every level `j` there is a set `Z j` of
+sites that are exceptional (not regular) at level `j`, such that (a) every site that is exceptional
+at level `j` is within distance `4096 r_j` of some point of `Z j`, and (b)
+`∑_{j ∈ J} r_j |Z j| ≤ C_exc L` for every finite set `J` of levels with `r_j ≤ L` for all `j ∈ J`.
+Here `Z j` is a `4096 r_j`-separated net of the exceptional sites of level `j`
+(`exists_separated_net`), and (b) follows from Theorem `thm:exceptional` (Exceptional sites are
+rare, `nonregular_separated_weight`). -/
 theorem OfflineTour.exceptional_nets {α : Type*} [PseudoMetricSpace α] {S : Finset α}
     (P : OfflineTour S) :
     ∃ Z : ℤ → Finset (S → ℝ),
+      (∀ j, ∀ z ∈ Z j, z ∈ P.frame.sites ∧ ¬ P.frame.Regular z j) ∧
       (∀ j, ∀ z ∈ P.frame.sites, ¬ P.frame.Regular z j → ∃ a ∈ Z j, dist a z ≤ 4096 * scale j) ∧
       ∀ J : Finset ℤ, (∀ j ∈ J, scale j ≤ P.frame.length) →
         ∑ j ∈ J, scale j * (Z j).card ≤ exceptionalConstant * P.frame.length := by
@@ -217,9 +216,10 @@ theorem OfflineTour.exceptional_nets {α : Type*} [PseudoMetricSpace α] {S : Fi
   let bad := fun j => P.sites.filter (fun z => ¬ P.Regular z (scale j))
   have hn (j : ℤ) := exists_separated_net (bad j) (by linarith [scale_pos j] : 0 ≤ 4096 * scale j)
   choose Z hZ hsep hcover using hn
-  refine ⟨Z, fun j z hz hr => hcover j z (mem_filter.mpr ⟨hz, hr⟩), ?_⟩
+  have hm (j : ℤ) (z) (hz : z ∈ Z j) := mem_filter.mp (hZ j hz)
+  refine ⟨Z, hm, fun j z hz hr => hcover j z (mem_filter.mpr ⟨hz, hr⟩), ?_⟩
   intro J hJ
-  exact P.nonregular_separated_weight J Z hJ (fun j _ => (hZ j).trans (filter_subset _ _))
-    (fun j _ => hsep j) (fun j _ z hz => (mem_filter.mp (hZ j hz)).2)
+  exact P.nonregular_separated_weight J Z hJ (fun j _ z hz => (hm j z hz).1)
+    (fun j _ => hsep j) (fun j _ z hz => (hm j z hz).2)
 
 end DeterministicInsertion

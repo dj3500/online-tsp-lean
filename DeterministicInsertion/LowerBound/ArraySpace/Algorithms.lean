@@ -21,7 +21,7 @@ of the cells.
   these properties for every outcome `ω` of a probability space, whose array contents are a
   discrete random variable: the sets `{ω | A ω xs = L}` are measurable.
 * `Competitive μ A n c`: the algorithm is `c`-competitive in expectation on the inputs of at
-  most `n - 2` requests in `[0, 1]`.
+  most `n - 2` distinct requests in `(0, 1)`.
 
 Facts about deterministic algorithms:
 
@@ -164,12 +164,12 @@ structure IsRandomArrayAlg (n : ℕ) (M : ℝ) (A : Ω → List ℝ → List (�
   measurableSet : ∀ (xs : List ℝ) (L : List (ℕ × ℝ)), MeasurableSet {ω | A ω xs = L}
 
 /-- The randomized algorithm `(μ, A)` is **`c`-competitive in expectation** on the inputs of at
-most `n - 2` requests in `[0, 1]`: for every such input `X` and every ordering `t` of its
+most `n - 2` distinct requests in `(0, 1)`: for every such input `X` and every ordering `t` of its
 requests, the expected length of the path read from the array is at most `c` times the length of
-`t`. (Inputs of at most `n - 2` requests leave room for two more requests within the horizon
-`n`.) -/
+`t`. (Such inputs leave room for two more requests within the horizon `n`, for instance `0` and
+`1`, which are not among their requests.) -/
 def Competitive (μ : Measure Ω) (A : Ω → List ℝ → List (ℕ × ℝ)) (n : ℕ) (c : ℝ) : Prop :=
-  ∀ X t : List ℝ, X.length + 2 ≤ n → (∀ x ∈ X, 0 ≤ x ∧ x ≤ 1) → t.Perm X →
+  ∀ X t : List ℝ, X.length + 2 ≤ n → X.Nodup → (∀ x ∈ X, 0 < x ∧ x < 1) → t.Perm X →
     ∫ ω, spaceLinearLength ((A ω X).map Prod.snd) ∂μ ≤ c * spaceLinearLength t
 
 /-- The expected value of a function `f` of the contents of the array after the input `X`. -/

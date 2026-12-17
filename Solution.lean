@@ -51,7 +51,9 @@ them with the corresponding definitions of the development.
   with `DeterministicInsertion.LowerBound.spaceLinearLength`; the lemma
   `linearLength_eq_spaceLinearLength` identifies it with `linearLength`. The bad input is built
   in `DeterministicInsertion.LowerBound.ArraySpace` from the construction of Azar, Panigrahi and
-  Vardi, with an adversary that decides by expected values.
+  Vardi, with an adversary that decides by expected values; this gives at most `n - 2` distinct
+  requests (`DeterministicInsertion.LowerBound.randomized_array_space_lower_bound_prefix`), and
+  new requests between the smallest and the largest of them pad it to exactly `n` requests.
 
 The algorithms of the development take decidable equality on the metric space as an instance
 argument; here it is supplied by `Classical.decEq`.
@@ -276,12 +278,12 @@ theorem randomized_array_space_lower_bound {c : ℝ} (hc : 1 ≤ c) :
           (∀ a ∈ A ω xs, (a.1 : ℝ) < (n : ℝ) ^ (1 + 1 / (32 * c + 3))) ∧
           ((A ω xs).map Prod.snd).Perm xs) →
         (∀ (xs : List ℝ) (L : List (ℕ × ℝ)), MeasurableSet {ω | A ω xs = L}) →
-        ∃ xs t : List ℝ, xs.length + 2 ≤ n ∧ (∀ x ∈ xs, 0 ≤ x ∧ x ≤ 1) ∧ t.Perm xs ∧
+        ∃ xs t : List ℝ, xs.length = n ∧ xs.Nodup ∧ (∀ x ∈ xs, 0 ≤ x ∧ x ≤ 1) ∧ t.Perm xs ∧
           c * linearLength t < ∫ ω, linearLength ((A ω xs).map Prod.snd) ∂μ := by
   obtain ⟨n₀, h⟩ := DeterministicInsertion.LowerBound.randomized_array_space_lower_bound hc
   refine ⟨n₀, ?_⟩
   intro n hn Ω _ μ _ A hw hf hm
-  obtain ⟨xs, t, hl, h01, ht, hE⟩ := h n hn μ A hw hf hm
-  exact ⟨xs, t, hl, h01, ht, by simpa only [linearLength_eq_spaceLinearLength] using hE⟩
+  obtain ⟨xs, t, hl, hnd, h01, ht, hE⟩ := h n hn μ A hw hf hm
+  exact ⟨xs, t, hl, hnd, h01, ht, by simpa only [linearLength_eq_spaceLinearLength] using hE⟩
 
 end OnlineTSP

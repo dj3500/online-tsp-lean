@@ -100,8 +100,11 @@ theorem bad_sites_weight (lo top : ℤ) (C : ℝ)
   let capM := fun p : M => (mistakes p).max' (mem_filter.mp p.2).2
   have hcapM (p : M) : capM p ∈ J ∧ Mistaken F T p (capM p) :=
     mem_filter.mp (max'_mem (mistakes p) (mem_filter.mp p.2).2)
+  have hmark (p : M) : Nonempty (MistakeMark F T p (capM p)) := by
+    obtain ⟨x, hx, hpx, hb, hbad⟩ := mistaken_child F T (hcapM p).2
+    exact ⟨(exists_mistakeMark F T (hcapM p).2 hx hpx hb hbad hsite).choose⟩
   let sel : SelectedMarks F T := ⟨M, capM, fun p => (hcapM p).2.1,
-    fun p => Classical.choice (exists_mistakeMark F T (hcapM p).2 hsite)⟩
+    fun p => Classical.choice (hmark p)⟩
   have hM : ∑ p : M, scale (capM p) ≤ 5 * F.length := sel.weight_le hsite
   let copiesB := fun j => (B.attach.filter fun p => j ≤ capB p).image Subtype.val
   let copiesM := fun j => (M.attach.filter fun p => j ≤ capM p).image Subtype.val

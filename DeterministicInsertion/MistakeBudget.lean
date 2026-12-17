@@ -53,7 +53,7 @@ theorem labels_between_big (p : D.chosen) (hn : ¬ D.flagged p) {m : D.Mark}
   have hdisp : D.displacement m ≤ scale (T.birth p) / 20 := by
     by_contra! h
     exact hn ⟨true, m, hm, h⟩
-  have hd := w.big_defect t (show t ∈ uIcc w.a w.m from hm)
+  have hd := w.big_defect_at (show t ∈ uIcc w.a w.m from hm)
   have hτ : defect (F.readWalk w.reverse w.a) (F.walk (D.time m)) (F.readWalk w.reverse w.m) ≤
       ε * scale (T.birth p) / 100 := by simpa only [t, TourFrame.readWalk, readTime_readTime] using hd
   have ha := w.a_exact
@@ -91,7 +91,7 @@ theorem labels_between_small (p : D.chosen) (hn : ¬ D.flagged p) {m : D.Mark}
   have hdisp : D.displacement m ≤ R / 20 := by
     by_contra! h
     exact hn ⟨false, m, hm, h⟩
-  have hd := w.small_defect t (show t ∈ uIcc w.m w.x from hm)
+  have hd := w.small_defect_at (show t ∈ uIcc w.m w.x from hm)
   have hτ : defect (F.readWalk w.reverse w.m) (F.walk (D.time m)) (F.readWalk w.reverse w.x) ≤
       ε * R / 100 := by simpa only [t, TourFrame.readWalk, readTime_readTime] using hd
   have hdist := (T.child_birth_bounds w.child_nonroot w.child_parent w.child_birth).2

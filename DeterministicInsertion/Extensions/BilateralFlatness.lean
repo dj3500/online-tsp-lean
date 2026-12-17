@@ -161,8 +161,9 @@ points with pairwise distances at least `2^{-i}`. Let `a, m ≥ 0` be integers w
 Proof. For every pair choose a point `w` with `d(z, w) ≥ s_i` (it exists since `B(z, s_i) ≠ Y`),
 let `S` be the set of all centers `z` and all chosen points `w`, and let `u > 0` be so small that
 `S` is `u`-separated and `u ≤ 2^{-m} ε s_i` for all pairs. Take the closed walk of
-`exists_sample_walk` through a `u`-net `V ⊇ S`; its length is `L ≤ 8H`. Let `j(i)` be the level
-with `s_i ≤ r_{j(i)} < (3/2) s_i`.
+`exists_sample_walk` through a finite set `V ⊇ S` that is within `u` of every point of `Y`; its
+steps have length at most `2u`, and its length is `L ≤ 8H`. Let `j(i)` be the level with
+`s_i ≤ r_{j(i)} < (3/2) s_i`.
 * *Irregular sites.* By `bilateralAlpha_le_sample` (with `v = z`), if `z` were not irregular at
   level `j(i)` and precision `m`, then `α(B(z, s_i)) ≤ 15 · 2^{-m} ε + 14 u / s_i ≤ 29 · 2^{-m} ε`.
 * *Levels.* The walk passes through `z` and `w`, so `L ≥ 2 d(z, w) ≥ 2 s_i > r_{j(i)}`.
@@ -194,14 +195,7 @@ theorem alpha_level_weight (hY : IsPreconnected (univ : Set Y))
   let S := (Finset.univ : Finset E).biUnion fun p => ({p.1.2, w p} : Finset Y)
   have hzS (p : E) : p.1.2 ∈ S := Finset.mem_biUnion.mpr ⟨p, Finset.mem_univ _, by simp⟩
   have hwS (p : E) : w p ∈ S := Finset.mem_biUnion.mpr ⟨p, Finset.mem_univ _, by simp⟩
-  obtain ⟨p₀, hp₀⟩ := id hE
-  have hS : 1 < S.card := by
-    have hne : p₀.2 ≠ w ⟨p₀, hp₀⟩ := by
-      intro h
-      have := hw ⟨p₀, hp₀⟩
-      rw [← h, dist_self] at this
-      exact (not_le.mpr (ballRadius_pos hA₀ p₀.1)) this
-    exact Finset.one_lt_card.mpr ⟨_, hzS ⟨p₀, hp₀⟩, _, hwS ⟨p₀, hp₀⟩, hne⟩
+  obtain ⟨p₀, -⟩ := id hE
   obtain ⟨u₀, hu₀, hSsep⟩ := exists_finset_separation S
   let R := E.image fun p => ballRadius A p.1
   have hR : R.Nonempty := hE.image _
@@ -216,7 +210,11 @@ theorem alpha_level_weight (hY : IsPreconnected (univ : Set Y))
   have hus (p : E) : u ≤ precision m * ballRadius A p.1.1 :=
     (min_le_right _ _).trans (mul_le_mul_of_nonneg_left
       (R.min'_le _ (Finset.mem_image_of_mem _ p.2)) hη.le)
-  obtain ⟨V, hSV, -, hcover, P, hlen, hnear⟩ := exists_sample_walk hY hH hu S hS hSsep'
+  obtain ⟨V, hSV, hcover, P, hst, hlen⟩ :=
+    exists_sample_walk ⟨⟨p₀.2, mem_univ _⟩, hY⟩ hH hu S hSsep'
+  have hnear (t : ℝ) (ht : t ∈ Icc 0 P.length) :
+      ∃ v ∈ V, dist (P.walk t) (distanceVertex V v) ≤ u :=
+    short_steps_near_vertex P hu.le hst ht
   let F := P.frame
   let center := fun p : E => distanceVertex V p.1.2
   let lev := fun p : E => j p.1.1

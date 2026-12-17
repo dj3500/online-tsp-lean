@@ -37,9 +37,11 @@ size `pairWidth d (xs.take (i + 1))`, the largest width of a distance between tw
 received so far, including `xs[i]`. For an exact oracle, `onlineCore (xs.take i)` is the state of
 the implementation before arrival `i` (`adaptiveBinaryCore_eq`). `adaptivePrefixWork d xs` is
 the sum of these charges. For every oracle, arrival `i` costs at most
-`updateWork i (pairWidth d (xs.take (i + 1)))` (`arrivalCells_le`, from `stepCells_le`), and the
-prefix at most `xs.length * updatePolynomial xs.length B` when all distances between requests of
-`xs` have width at most `B` (`adaptive_prefix_work_polynomial`).
+`updateWork i (pairWidth d (xs.take (i + 1)))` (`arrivalCells_le`, from `stepCells_le`), hence at
+most `5000 ((i + 1)³ + (i + 1) B⁴)` when the distances between the first `i + 1` requests have
+width at most `B` (`arrivalCells_polynomial`), and the prefix at most
+`xs.length * updatePolynomial xs.length B` when all distances between requests of `xs` have width
+at most `B` (`adaptive_prefix_work_polynomial`).
 
 ## Word sizes
 
@@ -264,7 +266,8 @@ noncomputable def adaptivePrefixWork (d : α → α → BinaryDistance) (xs : Li
 
 /-- Every single arrival costs at most `updateWork i B`, where `B` is the largest width of a
 distance between the first `i + 1` requests; `updateWork_polynomial` bounds it by
-`updatePolynomial i B = O(i ^ 3 + i * B ^ 4)`. -/
+`updatePolynomial i B = O(i ^ 3 + i * B ^ 4)`, and `arrivalCells_polynomial` by the explicit
+`5000 ((i + 1)³ + (i + 1) B⁴)`. -/
 theorem arrivalCells_le (d : α → α → BinaryDistance) (xs : List α) (i : Fin xs.length) :
     arrivalCells d xs i ≤ updateWork i.val (pairWidth d (xs.take (i.val + 1))) := by
   classical
@@ -279,6 +282,36 @@ theorem arrivalCells_le (d : α → α → BinaryDistance) (xs : List α) (i : F
       simpa [State.tour] using (onlineCore_entry_length_le he).trans hlen
   exact stepCells_le d (by simp [List.length_take]) (fun a ha => width_le_pairWidth
     (List.take_subset_take_left xs (Nat.le_succ _) ha) hx) hlen hword
+
+/-- The polynomial `updatePolynomial n B` is at most `5000 ((n + 1)³ + (n + 1) B⁴)`. -/
+private theorem updatePolynomial_le_explicit (n B : ℕ) :
+    updatePolynomial n B ≤ 5000 * ((n + 1) ^ 3 + (n + 1) * B ^ 4) := by
+  unfold updatePolynomial
+  cases B with
+  | zero =>
+    zify
+    rw [← sub_nonneg]
+    ring_nf
+    positivity
+  | succ b =>
+    rcases le_total b n with h | h <;> obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le h
+    all_goals
+      zify
+      rw [← sub_nonneg]
+      ring_nf
+      positivity
+
+/-- **The bit operations of a single arrival.** The `t`-th insertion, arrival `i = t - 1` of `xs`,
+costs at most `5000 (t³ + t B⁴)` bit operations if the numerators and denominators of the
+distances between the first `t` requests have at most `B` bits (`BinaryDistance.width`). This is
+the explicit form of the bound `O(t³ + t B⁴)` for the `t`-th request in Section
+`sec:implementation` (Repeated requests and running time); it follows from `arrivalCells_le` and
+`updateWork_polynomial`. -/
+theorem arrivalCells_polynomial (d : α → α → BinaryDistance) (xs : List α) (i : Fin xs.length)
+    (B : ℕ) (hB : ∀ a ∈ xs.take (i.val + 1), ∀ b ∈ xs.take (i.val + 1), (d a b).width ≤ B) :
+    arrivalCells d xs i ≤ 5000 * ((i.val + 1) ^ 3 + (i.val + 1) * B ^ 4) :=
+  (arrivalCells_le d xs i).trans ((updateWork_le_updateWork le_rfl (pairWidth_le hB)).trans
+    ((updateWork_polynomial _ _).trans (updatePolynomial_le_explicit _ _)))
 
 theorem adaptive_prefix_work_polynomial (d : α → α → BinaryDistance) (xs : List α) (B : ℕ)
     (hB : ∀ a ∈ xs, ∀ b ∈ xs, (d a b).width ≤ B) :

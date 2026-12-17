@@ -14,7 +14,9 @@ we insert the detour `v → v' → v` (`exists_detour`). The result is a closed 
 cyclic sequence in which points may repeat; an `OfflineTour V` allows repetitions) all of whose
 steps have length at most `2u` (`exists_short_step_tour`), so every point of its tour curve is
 within `u` of a point of `V` (`short_steps_near_vertex`). Its length is at most `4u(|V| - 1)`,
-hence at most `8 H¹(Y)` (`exists_sample_walk`).
+hence at most `8 H¹(Y)`. This is Lemma `lem:sample-walk` (A walk through a finite sample,
+`exists_sample_walk`), for every finite `u`-separated sample, including the empty sample and
+samples with one point.
 
 The private helper lemmas `closedBall_measure_lower'`, `separated_card_le_measure`,
 `exists_sample_net`, and `exists_close_pair_across` repeat the (private) steps of the proof of
@@ -85,37 +87,37 @@ private theorem separated_card_le_measure (hY : IsPreconnected (univ : Set Y))
   exact (ENNReal.ofReal_le_iff_le_toReal hH).mp hsum
 
 /-- **A maximal separated extension** (proof of Lemma `lem:sample-tour`). Let `Y` be connected with
-`H¹(Y) < ∞`, let `u > 0`, and let `S` be a `u`-separated finite set with at least two points.
-Then there is a `u`-separated finite set `V ⊇ S` such that the closed balls `B(v, u)`, `v ∈ V`,
-cover `Y`, and `|V| · u/2 ≤ H¹(Y)`. Take `V` of maximum cardinality; it exists since
-`separated_card_le_measure` bounds the cardinality, and it covers by maximality. -/
+`H¹(Y) < ∞`, let `u > 0`, and let `S` be a `u`-separated finite set. Then there is a `u`-separated
+finite set `V ⊇ S` such that the closed balls `B(v, u)`, `v ∈ V`, cover `Y`. Take `V` of maximum
+cardinality; it exists since the cardinality of a `u`-separated set is at most `1` or bounded by
+`separated_card_le_measure`, and it covers by maximality. -/
 private theorem exists_sample_net (hY : IsPreconnected (univ : Set Y))
-    (hH : μH[1] (univ : Set Y) ≠ ⊤) {u : ℝ} (hu : 0 < u) (S : Finset Y) (hS : 1 < S.card)
+    (hH : μH[1] (univ : Set Y) ≠ ⊤) {u : ℝ} (hu : 0 < u) (S : Finset Y)
     (hsep : (↑S : Set Y).Pairwise fun x y => u < dist x y) :
     ∃ V : Finset Y, S ⊆ V ∧ (↑V : Set Y).Pairwise (fun x y => u < dist x y) ∧
-      (∀ x : Y, ∃ v ∈ V, dist x v ≤ u) ∧
-      (V.card : ℝ) * (u / 2) ≤ (μH[1] (univ : Set Y)).toReal := by
+      ∀ x : Y, ∃ v ∈ V, dist x v ≤ u := by
   let P := fun n : ℕ => ∃ V : Finset Y, V.card = n ∧ S ⊆ V ∧
     (↑V : Set Y).Pairwise fun x y => u < dist x y
-  let B := ⌈2 * (μH[1] (univ : Set Y)).toReal / u⌉₊
-  have hB (V : Finset Y) (hSV : S ⊆ V) (hs : (↑V : Set Y).Pairwise fun x y => u < dist x y) :
-      V.card ≤ B := by
-    have h := separated_card_le_measure hY hH hu V (hS.trans_le (Finset.card_le_card hSV)) hs
-    have hc : (V.card : ℝ) ≤ 2 * (μH[1] (univ : Set Y)).toReal / u :=
-      (le_div_iff₀ hu).mpr (by linarith)
-    have h' := hc.trans (Nat.le_ceil _)
-    exact_mod_cast h'
+  let B := ⌈2 * (μH[1] (univ : Set Y)).toReal / u⌉₊ + 1
+  have hB (V : Finset Y) (hs : (↑V : Set Y).Pairwise fun x y => u < dist x y) : V.card ≤ B := by
+    by_cases hV : 1 < V.card
+    · have h := separated_card_le_measure hY hH hu V hV hs
+      have hc : (V.card : ℝ) ≤ 2 * (μH[1] (univ : Set Y)).toReal / u :=
+        (le_div_iff₀ hu).mpr (by linarith)
+      have h' : V.card ≤ ⌈2 * (μH[1] (univ : Set Y)).toReal / u⌉₊ := by
+        exact_mod_cast hc.trans (Nat.le_ceil _)
+      omega
+    · omega
   have hP : P S.card := ⟨S, rfl, fun _ h => h, hsep⟩
-  obtain ⟨V, hV, hSV, hs⟩ := Nat.findGreatest_spec (P := P) (hB S (fun _ h => h) hsep) hP
-  refine ⟨V, hSV, hs, fun x => ?_,
-    separated_card_le_measure hY hH hu V (hS.trans_le (Finset.card_le_card hSV)) hs⟩
+  obtain ⟨V, hV, hSV, hs⟩ := Nat.findGreatest_spec (P := P) (hB S hsep) hP
+  refine ⟨V, hSV, hs, fun x => ?_⟩
   by_contra! h
   have hx : x ∉ V := fun hx => (not_lt_of_ge hu.le) (by simpa using h x hx)
   have his : (↑(insert x V) : Set Y).Pairwise (fun a b => u < dist a b) := by
     rw [Finset.coe_insert, Set.pairwise_insert]
     exact ⟨hs, fun y hy _ => ⟨h y hy, by rw [dist_comm]; exact h y hy⟩⟩
   have hi : S ⊆ insert x V := hSV.trans (Finset.subset_insert _ _)
-  have hmax := Nat.le_findGreatest (P := P) (hB (insert x V) hi his) ⟨_, rfl, hi, his⟩
+  have hmax := Nat.le_findGreatest (P := P) (hB (insert x V) his) ⟨_, rfl, hi, his⟩
   rw [Finset.card_insert_of_notMem hx, hV] at hmax
   omega
 
@@ -315,28 +317,34 @@ theorem exists_short_step_tour (hY : IsPreconnected (univ : Set Y)) {u : ℝ} (h
   change pathFrom v (rest ++ [v]) ≤ _
   simpa [pathFrom] using hlen
 
-/-- **A closed walk with short steps through a finite sample.** Let `Y` be a connected metric space
-with `H = H¹(Y) < ∞`, let `u > 0`, and let `S ⊆ Y` be a `u`-separated finite set with at least two
-points. Then there are a `u`-separated finite set `V ⊇ S` such that every point of `Y` is within
-`u` of `V`, and a closed walk `P` through `V` of length at most `8H` such that every point of its
-tour curve is within `u` of (the image of) a point of `V`.
+/-- **Lemma `lem:sample-walk` (A walk through a finite sample).** Let `Y` be a connected metric
+space with `H = H¹(Y) < ∞`, let `u > 0`, and let `S ⊆ Y` be a finite `u`-separated set (possibly
+empty or a single point). Then there are a finite set `V ⊇ S` such that every point of `Y` is
+within distance `u` of `V`, and a closed walk `P` that visits all points of `V` (an
+`OfflineTour V`, in which points may repeat), whose steps have length at most `2u` and whose
+length is at most `8H`. By `short_steps_near_vertex`, every point of the tour curve of `P` is
+within `u` of (the image of) a point of `V`.
 
-Combine `exists_sample_net`, `exists_short_step_tour`, and `short_steps_near_vertex`; the length
-is at most `4u(|V| - 1) ≤ 4u|V| ≤ 8H`. -/
+Proof. `exists_sample_net` gives a `u`-separated finite set `V ⊇ S` whose balls `B(v, u)` cover
+`Y`; it is nonempty since `Y` is. `exists_short_step_tour` gives the walk, of length at most
+`4u(|V| - 1)`. This is `0` if `|V| = 1`, and otherwise at most `4u|V| ≤ 8H`
+(`separated_card_le_measure`). -/
 theorem exists_sample_walk [MeasurableSpace Y] [BorelSpace Y]
-    (hY : IsPreconnected (univ : Set Y)) (hH : μH[1] (univ : Set Y) ≠ ⊤) {u : ℝ} (hu : 0 < u)
-    (S : Finset Y) (hS : 1 < S.card) (hsep : (↑S : Set Y).Pairwise fun x y => u < dist x y) :
-    ∃ V : Finset Y, S ⊆ V ∧ (↑V : Set Y).Pairwise (fun x y => u < dist x y) ∧
-      (∀ x : Y, ∃ v ∈ V, dist x v ≤ u) ∧
-      ∃ P : OfflineTour V, P.length ≤ 8 * (μH[1] (univ : Set Y)).toReal ∧
-        ∀ t ∈ Icc 0 P.length, ∃ v ∈ V, dist (P.walk t) (distanceVertex V v) ≤ u := by
-  obtain ⟨V, hSV, hVsep, hcover, hcard⟩ := exists_sample_net hY hH hu S hS hsep
-  have hV : V.Nonempty := Finset.card_pos.mp (by
-    have := hS.trans_le (Finset.card_le_card hSV)
-    omega)
-  obtain ⟨P, hst, hlen⟩ := exists_short_step_tour hY hu.le hV hcover
-  refine ⟨V, hSV, hVsep, hcover, P, ?_, fun t ht => short_steps_near_vertex P hu.le hst ht⟩
-  have hcast : ((V.card - 1 : ℕ) : ℝ) ≤ V.card := by exact_mod_cast Nat.sub_le V.card 1
-  nlinarith [mul_le_mul_of_nonneg_left hcast hu.le]
+    (hY : IsConnected (univ : Set Y)) (hH : μH[1] (univ : Set Y) ≠ ⊤) {u : ℝ} (hu : 0 < u)
+    (S : Finset Y) (hsep : (↑S : Set Y).Pairwise fun x y => u < dist x y) :
+    ∃ V : Finset Y, S ⊆ V ∧ (∀ x : Y, ∃ v ∈ V, dist x v ≤ u) ∧
+      ∃ P : OfflineTour V, (∀ e ∈ walkEdges P.first P.closedTail, dist e.1 e.2 ≤ 2 * u) ∧
+        P.length ≤ 8 * (μH[1] (univ : Set Y)).toReal := by
+  obtain ⟨V, hSV, hVsep, hcover⟩ := exists_sample_net hY.isPreconnected hH hu S hsep
+  obtain ⟨y, -⟩ := hY.nonempty
+  obtain ⟨v, hv, -⟩ := hcover y
+  obtain ⟨P, hst, hlen⟩ := exists_short_step_tour hY.isPreconnected hu.le ⟨v, hv⟩ hcover
+  refine ⟨V, hSV, hcover, P, hst, hlen.trans ?_⟩
+  by_cases hV : 1 < V.card
+  · have hcard := separated_card_le_measure hY.isPreconnected hH hu V hV hVsep
+    have hcast : ((V.card - 1 : ℕ) : ℝ) ≤ V.card := by exact_mod_cast Nat.sub_le V.card 1
+    nlinarith [mul_le_mul_of_nonneg_left hcast hu.le]
+  · rw [show V.card - 1 = 0 by omega, Nat.cast_zero, mul_zero]
+    positivity
 
 end DeterministicInsertion.Extension

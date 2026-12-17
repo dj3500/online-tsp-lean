@@ -5,20 +5,20 @@ public import DeterministicInsertion.LowerBound.ArraySpace.Input
 /-!
 # The analysis of one epoch
 
-Consider an epoch at the scale `0 < D ≤ 1` that starts after the input `P`, whose requests lie
-in `[0, D / 4]` (`EpochStart`), and suppose that the randomized algorithm is `c`-competitive in
-expectation on the inputs of at most `n - 2` requests in `[0, 1]` (`Competitive`). We write `L_j`
-for the array after the stages `1, …, j` of the epoch, that is, after the input
-`P ++ stagePoints b D j`, and `E_j` for the expected value over the outcomes `ω` of a function of
-`L_j`. The gaps of an array are classified by `largeInd` (large), `largeCCInd` (large
-current-current), `smallCCInd` (small current-current) and `mixedInd` (mixed); `gapLen` is the
-length of a gap, and `smallCCLen` the length of a small current-current gap.
+Consider an epoch at the scale `0 < D < 1` that starts after the input `P`, whose requests are
+distinct and lie in `(0, D / 4]` (`EpochStart`), and suppose that the randomized algorithm is
+`c`-competitive in expectation on the inputs of at most `n - 2` distinct requests in `(0, 1)`
+(`Competitive`). We write `L_j` for the array after the stages `1, …, j` of the epoch, that is,
+after the input `P ++ stagePoints b D j`, and `E_j` for the expected value over the outcomes `ω`
+of a function of `L_j`. The gaps of an array are classified by `largeInd` (large), `largeCCInd`
+(large current-current), `smallCCInd` (small current-current) and `mixedInd` (mixed); `gapLen` is
+the length of a gap, and `smallCCLen` the length of a small current-current gap.
 
 1. *Cost and mixed gaps* (`expect_cost_le`, `expect_mixed_le`). The requests of
-   `P ++ stagePoints b D j` lie in `[0, D]`, so visiting them in increasing order costs at most
-   `D`, and `E_j[cost] ≤ c D`. A mixed gap joins a current point (at least `D / 2`) with an
-   earlier one (at most `D / 4`), so it has length at least `D / 4` (`mixed_le_gapLen`), and
-   `E_j[#mixed gaps] ≤ 4 c`.
+   `P ++ stagePoints b D j` are distinct and lie in `(0, D]`, so visiting them in increasing
+   order costs at most `D`, and `E_j[cost] ≤ c D`. A mixed gap joins a current point (at least
+   `D / 2`) with an earlier one (at most `D / 4`), so it has length at least `D / 4`
+   (`mixed_le_gapLen`), and `E_j[#mixed gaps] ≤ 4 c`.
 2. *Many current-current gaps* (`countP_cur`, `cur_le_kinds`, `countP_sub_one_le_gapSum`). The
    `b ^ j + 1` current entries of `L_j` are the left endpoints of at least `b ^ j` gaps, and
    these gaps are current-current (small or large) or mixed. Similarly, `L_j` has at most `b ^ j`
@@ -304,14 +304,15 @@ theorem epoch_pointwise {L L₀ : List (ℕ × ℝ)} (hfilter : L.filter (fun e 
 /-! ### Expectations during an epoch -/
 
 /-- The standing assumptions on an epoch at the scale `D` that starts after the input `P`: the
-scale satisfies `0 < D ≤ 1`, the requests of `P` lie in `[0, D / 4]`, and the input after the `k`
-stages of the epoch, of length at most `P.length + b ^ k + 1`, still has at most `n - 2`
-requests. -/
+scale satisfies `0 < D < 1`, the requests of `P` are distinct and lie in `(0, D / 4]`, and the
+input after the `k` stages of the epoch, of length at most `P.length + b ^ k + 1`, still has at
+most `n - 2` requests. -/
 structure EpochStart (n k b : ℕ) (P : List ℝ) (D : ℝ) : Prop where
   pos : 0 < D
-  le_one : D ≤ 1
+  lt_one : D < 1
   b_pos : 0 < b
-  bounds : ∀ x ∈ P, 0 ≤ x ∧ x ≤ D / 4
+  nodup : P.Nodup
+  bounds : ∀ x ∈ P, 0 < x ∧ x ≤ D / 4
   length_le : P.length + b ^ k + 3 ≤ n
 
 namespace EpochStart
@@ -337,13 +338,21 @@ theorem length_stage_le (he : EpochStart n k b P D) {j : ℕ} (hj : j ≤ k) :
   have := he.length_stage_add_two_le hj
   omega
 
-/-- After every stage of the epoch, all the requests lie in `[0, D]`. -/
+/-- After every stage of the epoch, all the requests lie in `(0, D]`. -/
 theorem stage_bounds (he : EpochStart n k b P D) {j : ℕ} {x : ℝ}
-    (hx : x ∈ P ++ stagePoints b D j) : 0 ≤ x ∧ x ≤ D := by
+    (hx : x ∈ P ++ stagePoints b D j) : 0 < x ∧ x ≤ D := by
   rcases List.mem_append.1 hx with hx | hx
   · exact ⟨(he.bounds x hx).1, by linarith [(he.bounds x hx).2, he.pos]⟩
   · obtain ⟨h₁, h₂⟩ := stagePoints_bounds he.b_pos he.pos hx
     exact ⟨by linarith [he.pos], h₂⟩
+
+/-- After every stage of the epoch, the requests are distinct: those of `P` are distinct and not
+current, and those of the epoch are distinct and current. -/
+theorem nodup_stage (he : EpochStart n k b P D) (j : ℕ) : (P ++ stagePoints b D j).Nodup := by
+  refine List.nodup_append.2 ⟨he.nodup, (stagePoints_spec he.b_pos he.pos j).1, ?_⟩
+  intro x hx y hy hxy
+  subst hxy
+  exact absurd (stagePoints_bounds he.b_pos he.pos hy).1 (not_le.2 (he.lt_half hx))
 
 end EpochStart
 
@@ -352,9 +361,9 @@ variable {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω} [IsProbabilityMeasu
 
 omit [IsProbabilityMeasure μ] in
 /-- **Step 1: the cost.** After every stage `j ≤ k` of the epoch, the expected length of the path
-read from the array is at most `c D`, since visiting the requests, which lie in `[0, D]` (so in
-`[0, 1]`), in increasing order costs at most `D`. This is the only use of the competitiveness of
-the algorithm in the proof. -/
+read from the array is at most `c D`, since visiting the requests, which are distinct and lie in
+`(0, D]` (so in `(0, 1)`), in increasing order costs at most `D`. This is the only use of the
+competitiveness of the algorithm in the proof. -/
 theorem expect_cost_le (hcomp : Competitive μ A n c) (hc : 0 ≤ c)
     (he : EpochStart n k b P D) {j : ℕ} (hj : j ≤ k) :
     expect μ A (P ++ stagePoints b D j) (gapSum gapLen) ≤ c * D := by
@@ -362,11 +371,11 @@ theorem expect_cost_le (hcomp : Competitive μ A n c) (hc : 0 ≤ c)
   set t := X.insertionSort (· ≤ ·)
   have ht : t.Perm X := List.perm_insertionSort _ _
   have hsorted : t.Pairwise (· ≤ ·) := List.pairwise_insertionSort _ _
-  have h₁ := hcomp X t (he.length_stage_add_two_le hj)
-    (fun x hx => ⟨(he.stage_bounds hx).1, (he.stage_bounds hx).2.trans he.le_one⟩) ht
+  have h₁ := hcomp X t (he.length_stage_add_two_le hj) (he.nodup_stage j)
+    (fun x hx => ⟨(he.stage_bounds hx).1, (he.stage_bounds hx).2.trans_lt he.lt_one⟩) ht
   have h₂ : spaceLinearLength t ≤ D :=
     spaceLinearLength_le_of_sorted he.pos.le hsorted
-      (fun x hx => (he.stage_bounds (ht.subset hx)).1)
+      (fun x hx => (he.stage_bounds (ht.subset hx)).1.le)
       (fun x hx => (he.stage_bounds (ht.subset hx)).2)
   calc expect μ A X (gapSum gapLen)
       = ∫ ω, spaceLinearLength ((A ω X).map Prod.snd) ∂μ := by

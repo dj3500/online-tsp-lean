@@ -88,7 +88,7 @@ theorem Runs.competitive {γ : Type*} [MetricSpace γ] {xs t : List γ} {s : Sta
       exact ⟨Fin.cast he.symm i, Subtype.ext (by simpa [tour] using hi)⟩
     have hord (i j : Fin (n + 1)) (hij : i < j) : T.key (tour i) < T.key (tour j) :=
       h.ordered.rel_get_of_lt (by exact hij)
-    obtain ⟨Z, hcover, hweight⟩ := P.exceptional_nets
+    obtain ⟨Z, -, hcover, hweight⟩ := P.exceptional_nets
     have hcost := frame_cycle_competitive P.frame T hsite hall Z hcover hweight tour hsurj hord
     have hlist : List.ofFn (T.point ∘ tour) = s.tour.map (distanceVertex S) := by
       apply List.ext_getElem (by simp [State.tour, he])

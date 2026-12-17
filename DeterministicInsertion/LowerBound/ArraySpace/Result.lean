@@ -7,20 +7,21 @@ public import Mathlib.Analysis.SpecialFunctions.Sqrt
 /-!
 # Randomized algorithms in the array model need more than `n ^ (1 + 1 / (32 c + 3))` cells
 
-This file proves `DeterministicInsertion.LowerBound.randomized_array_space_lower_bound`: for every
-`c ≥ 1` and every large enough horizon `n`, no randomized online algorithm for online metric TSP
-in the array model, on the real line, whose cells are below `n ^ (1 + 1 / (32 c + 3))`, is
+This file proves `DeterministicInsertion.LowerBound.randomized_array_space_lower_bound_prefix`: for
+every `c ≥ 1` and every large enough horizon `n`, no randomized online algorithm for online metric
+TSP in the array model, on the real line, whose cells are below `n ^ (1 + 1 / (32 c + 3))`, is
 `c`-competitive in expectation, even against an adversary that fixes the input in advance, and
-even on inputs of at most `n - 2` requests in `[0, 1]`.
+even on inputs of at most `n - 2` distinct requests in `(0, 1)`. The file `ArraySpace/Padding.lean`
+deduces the final form of the theorem, with inputs of exactly `n` distinct requests in `[0, 1]`.
 
 * `not_competitive` is the core of the proof, for parameters `k`, `b`, `h` with `16 c < k`,
   `32 c ≤ b`, `4 h ≤ b`, `2 (b ^ k + 3) ≤ n` and `16 M < h n`, where `M` bounds the cells. If the
-  algorithm were `c`-competitive in expectation on the inputs of at most `n - 2` requests in
-  `[0, 1]`, then every epoch of the input `epochInput` would end, and would add, in expectation,
-  at least `1 / 8` large gap per request (`expect_epoch_step`). Epochs are added while fewer than
-  `n / 2` requests have arrived; each epoch has at least one and at most `b ^ k + 1` requests, so
-  the inputs used stay below `n - 2` requests, and there are at most `n / 2` epochs, whose scales
-  are therefore at most `1`.
+  algorithm were `c`-competitive in expectation on the inputs of at most `n - 2` distinct requests
+  in `(0, 1)`, then every epoch of the input `epochInput` would end, and would add, in
+  expectation, at least `1 / 8` large gap per request (`expect_epoch_step`). Epochs are added
+  while fewer than `n / 2` requests have arrived; each epoch has at least one and at most
+  `b ^ k + 1` requests, so the inputs used stay below `n - 2` requests, and there are at most
+  `n / 2` epochs, whose scales are therefore less than `1`.
   After the last epoch, the expected number of large gaps is at least `n / 16`, while every
   large gap occupies more than `h` cells, so `h n / 16 ≤ M` (`mul_gapSum_largeInd_le`), a
   contradiction.
@@ -43,14 +44,15 @@ variable {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω} [IsProbabilityMeasu
   {A : Ω → List ℝ → List (ℕ × ℝ)} {n k b h : ℕ} {M c : ℝ}
 
 /-- **The epochs.** Suppose that the randomized algorithm is `c`-competitive in expectation on the
-inputs of at most `n - 2` requests in `[0, 1]`. As long as all the earlier inputs
+inputs of at most `n - 2` distinct requests in `(0, 1)`. As long as all the earlier inputs
 `epochInput μ A n k b h i'`, `i' < i`, have fewer than `n / 2` requests, the input
 `epochInput μ A n k b h i` of the first `i` epochs has at most `n` requests, and the expected
 number of large gaps of the array after it is at least `1 / 8` of its number of requests. In the
 induction step, the epoch `i + 1` starts after fewer than `n / 2` requests, hence after at most
-`n / 2` epochs (`le_length_epochInput`), so its scale `epochScale n (i + 1)` is at most `1`, and
-since `2 (b ^ k + 3) ≤ n`, the inputs during the epoch have at most `n - 2` requests
-(`EpochStart`); then `expect_epoch_step` applies. -/
+`n / 2` epochs (`le_length_epochInput`), so its scale `epochScale n (i + 1)` is less than `1`; the
+earlier requests are distinct (`nodup_epochInput`) and lie in `(0, epochScale n i]`
+(`epochInput_bounds`); and since `2 (b ^ k + 3) ≤ n`, the inputs during the epoch have at most
+`n - 2` requests (`EpochStart`). Then `expect_epoch_step` applies. -/
 theorem epochInput_spec (hA : IsRandomArrayAlg n M A) (hcomp : Competitive μ A n c)
     (hc : 0 ≤ c) (hb : 32 * c ≤ b) (hb₀ : 0 < b) (hh : 4 * h ≤ b) (hk : 16 * c < k)
     (hn : 2 * (b ^ k + 3) ≤ n) :
@@ -78,8 +80,9 @@ theorem epochInput_spec (hA : IsRandomArrayAlg n M A) (hcomp : Competitive μ A 
     have hiP : i ≤ P.length := le_length_epochInput hb₀ hk₁ i
     have he : EpochStart n k b P D :=
       { pos := epochScale_pos n (i + 1)
-        le_one := epochScale_le_one (by omega)
+        lt_one := epochScale_lt_one (by omega)
         b_pos := hb₀
+        nodup := nodup_epochInput hb₀ i
         bounds := fun x hx => by
           obtain ⟨h₀, h₁⟩ := epochInput_bounds hb₀ i x hx
           refine ⟨h₀, ?_⟩
@@ -104,8 +107,8 @@ theorem epochInput_spec (hA : IsRandomArrayAlg n M A) (hcomp : Competitive μ A 
 
 /-- **The core of the lower bound.** Let `16 c < k`, `32 c ≤ b`, `4 h ≤ b`, `2 (b ^ k + 3) ≤ n`
 and `16 M < h n`. Then no randomized online algorithm in the array model with horizon `n` and
-cells below `M` is `c`-competitive in expectation on the inputs of at most `n - 2` requests in
-`[0, 1]`. Indeed, otherwise let `i` be the first number of epochs after which the input
+cells below `M` is `c`-competitive in expectation on the inputs of at most `n - 2` distinct
+requests in `(0, 1)`. Indeed, otherwise let `i` be the first number of epochs after which the input
 `epochInput μ A n k b h i` has at least `n / 2` requests (`i ≤ n` by `le_length_epochInput`). By
 `epochInput_spec`, it has at most `n` requests, and the expected number of large gaps after it is
 at least `n / 16`. Since `h` times the number of large gaps is at most `M`
@@ -232,14 +235,15 @@ open ArraySpace
 
 universe v
 
-/-- **Randomized algorithms in the array model need more than `n ^ (1 + 1 / (32 c + 3))` cells.**
-Let `c ≥ 1`. For every large enough horizon `n`, every randomized online algorithm for online
-metric TSP in the array model on the real line that uses only the cells below
-`n ^ (1 + 1 / (32 c + 3))` fails to be `c`-competitive in expectation: there are an input `xs` of
-at most `n - 2` requests, all in `[0, 1]`, and an ordering `t` of its requests such that the
-expected length of the path read from the array after `xs` exceeds `c` times the length of `t`.
-(So two more requests, for instance `0` and `1`, can still arrive after `xs` within the horizon
-`n`.)
+/-- **Randomized algorithms in the array model need more than `n ^ (1 + 1 / (32 c + 3))` cells,
+on a prefix of the horizon.** Let `c ≥ 1`. For every large enough horizon `n`, every randomized
+online algorithm for online metric TSP in the array model on the real line that uses only the
+cells below `n ^ (1 + 1 / (32 c + 3))` fails to be `c`-competitive in expectation: there are an
+input `xs` of at most `n - 2` distinct requests, all in the open interval `(0, 1)`, and an ordering
+`t` of its requests such that the expected length of the path read from the array after `xs`
+exceeds `c` times the length of `t`. (So two more requests, for instance `0` and `1`, can still
+arrive after `xs` within the horizon `n`.) The final form of the theorem,
+`randomized_array_space_lower_bound`, pads `xs` to exactly `n` distinct requests in `[0, 1]`.
 
 The randomized algorithm is a probability space `(Ω, μ)` and, for every outcome `ω`, a
 deterministic online algorithm `A ω` in the array model: one irrevocable write into an empty cell
@@ -251,11 +255,11 @@ it depends on the law of the algorithm but not on the outcome `ω`.
 Proof: for `n ≥ n₀`, the parameters `k = paramK c`, `b = paramB c n` and `h = paramH c n`
 satisfy the conditions of `ArraySpace.not_competitive` with `M = n ^ (1 + 1 / (32 c + 3))`
 (`ArraySpace.params_spec`), so the algorithm is not `c`-competitive in expectation on the inputs
-of at most `n - 2` requests in `[0, 1]`. The proof uses the competitive bound only for the inputs
-`epochInput μ A n k b h i ++ stagePoints b (epochScale n (i + 1)) j` (the input after the stage `j`
-of the epoch `i + 1`) and the orderings `t` of their requests in increasing order
+of at most `n - 2` distinct requests in `(0, 1)`. The proof uses the competitive bound only for
+the inputs `epochInput μ A n k b h i ++ stagePoints b (epochScale n (i + 1)) j` (the input after
+the stage `j` of the epoch `i + 1`) and the orderings `t` of their requests in increasing order
 (`ArraySpace.expect_cost_le`), so one of these is a witness. -/
-theorem randomized_array_space_lower_bound {c : ℝ} (hc : 1 ≤ c) :
+theorem randomized_array_space_lower_bound_prefix {c : ℝ} (hc : 1 ≤ c) :
     ∃ n₀ : ℕ, ∀ n ≥ n₀,
       ∀ {Ω : Type v} [MeasurableSpace Ω] (μ : MeasureTheory.Measure Ω)
         [MeasureTheory.IsProbabilityMeasure μ] (A : Ω → List ℝ → List (ℕ × ℝ)),
@@ -266,7 +270,8 @@ theorem randomized_array_space_lower_bound {c : ℝ} (hc : 1 ≤ c) :
           (∀ a ∈ A ω xs, (a.1 : ℝ) < (n : ℝ) ^ (1 + 1 / (32 * c + 3))) ∧
           ((A ω xs).map Prod.snd).Perm xs) →
         (∀ (xs : List ℝ) (L : List (ℕ × ℝ)), MeasurableSet {ω | A ω xs = L}) →
-        ∃ xs t : List ℝ, xs.length + 2 ≤ n ∧ (∀ x ∈ xs, 0 ≤ x ∧ x ≤ 1) ∧ t.Perm xs ∧
+        ∃ xs t : List ℝ, xs.length + 2 ≤ n ∧ xs.Nodup ∧ (∀ x ∈ xs, 0 < x ∧ x < 1) ∧
+          t.Perm xs ∧
           c * spaceLinearLength t < ∫ ω, spaceLinearLength ((A ω xs).map Prod.snd) ∂μ := by
   obtain ⟨n₀, hn₀⟩ := params_spec hc
   refine ⟨n₀, fun n hn Ω _ μ _ A hW hF hmeas => ?_⟩

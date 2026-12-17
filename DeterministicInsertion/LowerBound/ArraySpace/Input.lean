@@ -7,9 +7,10 @@ public import DeterministicInsertion.LowerBound.ArraySpace.Algorithms
 
 The input consists of *epochs* `i = 1, 2, …`. For the horizon `n`, the epoch `i` has the *scale*
 `D = 4 ^ (i - n - 1)` (`epochScale`), and its points lie in `[D / 2, D]`, so the points of the
-earlier epochs are at most `D / 4`. The epochs `i ≤ n + 1` have scales at most `1`
-(`epochScale_le_one`); since every epoch has at least one request, the proof only uses such
-epochs, so all the requests it uses lie in `[0, 1]`.
+earlier epochs are at most `D / 4`. Hence the requests of the first `i` epochs are distinct
+(`nodup_epochInput`) and positive (`epochInput_bounds`). The epochs `i ≤ n` have scales less
+than `1` (`epochScale_lt_one`); since every epoch has at least one request, the proof only uses
+such epochs, so all the requests it uses lie in `(0, 1)`.
 
 For a parameter `b ≥ 1`, an epoch consists of *stages* `j = 1, 2, …`: the *grid* `grid b D j`
 consists of the `b ^ j + 1` equally spaced points `D / 2 + D l / (2 b ^ j)`, `l = 0, …, b ^ j`,
@@ -231,11 +232,11 @@ theorem epochScale_succ (n i : ℕ) : epochScale n (i + 1) = 4 * epochScale n i 
   rw [pow_succ]
   ring
 
-/-- The epochs `i ≤ n + 1` have scales at most `1`. -/
-theorem epochScale_le_one {n i : ℕ} (hi : i ≤ n + 1) : epochScale n i ≤ 1 := by
+/-- The epochs `i ≤ n` have scales less than `1`. -/
+theorem epochScale_lt_one {n i : ℕ} (hi : i ≤ n) : epochScale n i < 1 := by
   unfold epochScale
-  rw [div_le_one (by positivity)]
-  exact pow_le_pow_right₀ (by norm_num) hi
+  rw [div_lt_one (by positivity)]
+  exact pow_lt_pow_right₀ (by norm_num) (by omega)
 
 /-- **The input of the adversary** for the horizon `n`: the requests of the first `i` epochs. The
 epoch `i + 1` has the scale `epochScale n (i + 1) = 4 ^ (i - n)`, and it presents the points of
@@ -282,9 +283,9 @@ theorem epochInput_succ (i : ℕ) :
       stagePoints b (epochScale n (i + 1))
         (endStage μ A k b h (epochInput μ A n k b h i) (epochScale n (i + 1))) := rfl
 
-/-- The requests of the first `i` epochs lie in `[0, epochScale n i]`. -/
+/-- The requests of the first `i` epochs lie in `(0, epochScale n i]`. -/
 theorem epochInput_bounds (hb : 0 < b) :
-    ∀ i, ∀ x ∈ epochInput μ A n k b h i, 0 ≤ x ∧ x ≤ epochScale n i
+    ∀ i, ∀ x ∈ epochInput μ A n k b h i, 0 < x ∧ x ≤ epochScale n i
   | 0 => by simp [epochInput]
   | i + 1 => by
     intro x hx
@@ -295,6 +296,21 @@ theorem epochInput_bounds (hb : 0 < b) :
       exact ⟨h₀, by rw [epochScale_succ]; linarith⟩
     · obtain ⟨h₀, h₁⟩ := stagePoints_bounds hb (epochScale_pos n (i + 1)) hx
       exact ⟨by linarith [epochScale_pos n (i + 1)], h₁⟩
+
+/-- The requests of the first `i` epochs are distinct: the requests of each epoch are distinct,
+and larger than the requests of the earlier epochs. -/
+theorem nodup_epochInput (hb : 0 < b) : ∀ i, (epochInput μ A n k b h i).Nodup
+  | 0 => List.nodup_nil
+  | i + 1 => by
+    rw [epochInput_succ]
+    refine List.nodup_append.2 ⟨nodup_epochInput hb i,
+      (stagePoints_spec hb (epochScale_pos n (i + 1)) _).1, ?_⟩
+    intro x hx y hy hxy
+    subst hxy
+    have h₁ := (epochInput_bounds hb i x hx).2
+    have h₂ := (stagePoints_bounds hb (epochScale_pos n (i + 1)) hy).1
+    rw [epochScale_succ] at h₂
+    linarith [epochScale_pos n i]
 
 /-- Every epoch presents at least one request, so the first `i` epochs present at least `i`. -/
 theorem le_length_epochInput (hb : 0 < b) (hk : 1 ≤ k) :

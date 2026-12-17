@@ -2,7 +2,9 @@ module
 
 public import DeterministicInsertion.ReadPassage
 
-/-! A mistaken child supplies three ordered marks on one offline traversal. -/
+/-! A mistaken child supplies three ordered marks on one offline traversal: Lemma
+`lem:mistake-scale` (Mistakes are small, `mistake_scale_small`) and Lemma `lem:mistake-witness`
+(Witness of a mistake, `exists_mistakeMark`). -/
 
 @[expose] public section
 
@@ -67,6 +69,17 @@ theorem mistake_scale_small {p x : V} {j : ℤ} (ho : Oriented F T p j)
   rw [hmatch]
   tauto
 
+/-- The witness of a mistake of Lemma `lem:mistake-witness` (Witness of a mistake), for a node `p`
+at level `j` and its misplaced child `child`, of birth level `j - 1`. The curve is read forwards
+(`reverse = false`, the direction `+1`) or backwards (`reverse = true`, the direction `-1`) by
+`F.readWalk reverse`, and `a`, `m`, `x` are the read times of the times `t`, `m`, `q` of the lemma.
+These times lie in `[0, L]` (`a_inside`, `m_inside`, `x_inside`), and `a < m` says that `t` comes
+before `m` in the direction (`a_before`). The other fields are the properties (i) to (iv) of the
+lemma: (i) is `a_exact`, `m_near`, and `x_near`; (ii) is `case_order`; (iii) is `big_close` and
+`big_defect` (the arc between the times `t` and `m` lies in `B(p, 8 r_b)` and is
+`(ε r_b / 100)`-straight, where `b` is the birth level of `p`); and (iv) is `small_close` and
+`small_defect` (the arc between the times `m` and `q` lies in `B(p, 8 r_j)` and is
+`(ε r_j / 100)`-straight). -/
 structure MistakeMark (p : V) (j : ℤ) where
   child : V
   child_nonroot : child ≠ T.root
@@ -88,10 +101,32 @@ structure MistakeMark (p : V) (j : ℤ) where
     (m < x ∧ dist (T.point p) (T.point child) ≤ defect (T.point (T.parent p)) (T.point p) (T.point child))
   big_close : ∀ t ∈ uIcc a m, dist (T.point p) (F.readWalk reverse t) ≤ 8 * scale (T.birth p)
   small_close : ∀ t ∈ uIcc m x, dist (T.point p) (F.readWalk reverse t) ≤ 8 * scale j
-  big_defect : ∀ t ∈ uIcc a m, defect (F.readWalk reverse a) (F.readWalk reverse t) (F.readWalk reverse m) ≤
-    ε * scale (T.birth p) / 100
-  small_defect : ∀ t ∈ uIcc m x, defect (F.readWalk reverse m) (F.readWalk reverse t) (F.readWalk reverse x) ≤
-    ε * scale j / 100
+  big_defect : DefectOn (F.readWalk reverse) a m (ε * scale (T.birth p) / 100)
+  small_defect : DefectOn (F.readWalk reverse) (min m x) (max m x) (ε * scale j / 100)
+
+namespace MistakeMark
+
+variable {F T} {p : V} {j : ℤ} (M : MistakeMark F T p j)
+
+/-- The defects of the arc of property (iii) of a `MistakeMark` with its endpoints. -/
+theorem big_defect_at {t : ℝ} (ht : t ∈ uIcc M.a M.m) :
+    defect (F.readWalk M.reverse M.a) (F.readWalk M.reverse t) (F.readWalk M.reverse M.m) ≤
+      ε * scale (T.birth p) / 100 := by
+  rw [uIcc_of_le M.a_before.le] at ht
+  exact M.big_defect le_rfl ht.1 ht.2 le_rfl
+
+/-- The defects of the arc of property (iv) of a `MistakeMark` with its endpoints. -/
+theorem small_defect_at {t : ℝ} (ht : t ∈ uIcc M.m M.x) :
+    defect (F.readWalk M.reverse M.m) (F.readWalk M.reverse t) (F.readWalk M.reverse M.x) ≤
+      ε * scale j / 100 := by
+  rcases le_total M.m M.x with h | h
+  · rw [uIcc_of_le h] at ht
+    exact M.small_defect (min_le_left _ _) ht.1 ht.2 (le_max_right _ _)
+  · rw [uIcc_of_ge h] at ht
+    exact (defect_reverse _ _ _).symm.trans_le
+      (M.small_defect (min_le_right _ _) ht.1 ht.2 (le_max_left _ _))
+
+end MistakeMark
 
 private theorem birth_passage {p : V} (h : Oriented F T p (T.birth p)) (hsite : ∀ q, T.point q ∈ F.sites) :
     ∃ (rev : Bool) (a b m : ℝ), F.readInside rev a b ∧ m ∈ Icc a b ∧
@@ -125,9 +160,17 @@ private theorem birth_passage {p : V} (h : Oriented F T p (T.birth p)) (hsite : 
           by simpa [TourFrame.readWalk, readTime] using neg_le_neg ht.1⟩
     · simpa [TourFrame.readWalk, readTime] using le_of_not_ge hh
 
-theorem exists_mistakeMark {p : V} {j : ℤ} (h : Mistaken F T p j) (hsite : ∀ q, T.point q ∈ F.sites) :
-    Nonempty (MistakeMark F T p j) := by
-  obtain ⟨x, hx, hp, hbirth, hbad⟩ := mistaken_child F T h
+/-- **Lemma `lem:mistake-witness` (Witness of a mistake).** Let `p` be mistaken at level `j`, and
+let `x` be a child of `p` with birth level `j - 1` that violates the condition of Definition
+`def:good` (Oriented, good, mistaken, and bad nodes). Then there is a witness of the mistake for
+this child `x`: a `MistakeMark F T p j` whose `child` is `x`, that is, a direction and times `t`,
+`m`, `q` in `[0, L]`, with `t` before `m` in this direction, that have the properties (i) to (iv)
+of the lemma (see `MistakeMark`). -/
+theorem exists_mistakeMark {p x : V} {j : ℤ} (h : Mistaken F T p j) (hx : x ≠ T.root)
+    (hp : T.parent x = p) (hbirth : T.birth x = j - 1)
+    (hbad : ¬ (nodeChart F T p j (T.point p) < nodeChart F T p j (T.point x) ↔ T.right x = true))
+    (hsite : ∀ q, T.point q ∈ F.sites) :
+    ∃ M : MistakeMark F T p j, M.child = x := by
   let H := T.birth p
   let n := (H - j).toNat
   have hj : j ≤ H := h.1.2.1
@@ -216,20 +259,15 @@ theorem exists_mistakeMark {p : V} {j : ℤ} (h : Mistaken F T p j) (hsite : ∀
       cases hrp : T.right p <;> cases hrx : T.right x <;>
         simp [inward, hrp, hrx, hzero] at hbad hsign hp' <;> linarith
   refine ⟨⟨x, hx, hp, hbirth, rev, t, m, q, hi t ht, hi m (hsub hm), hi q (hsub hq), ha,
-    hdist4m, hdist4q, ht_m, hcase, ?_, ?_, ?_, ?_⟩⟩
+    hdist4m, hdist4q, ht_m, hcase, ?_, ?_, ?_, ?_⟩, rfl⟩
   · intro y hy
     rw [uIcc_of_le ht_m.le] at hy
     exact hP.inside ⟨ht.1.trans hy.1, hy.2.trans (hsub hm).2⟩
   · intro y hy
     exact hP'.inside (uIcc_subset_Icc hm hq hy)
-  · intro y hy
-    rw [uIcc_of_le ht_m.le] at hy
-    exact hδH ht.1 hy.1 hy.2 (hsub hm).2
-  · intro y hy
-    rcases le_total m q with hh | hh
-    · rw [uIcc_of_le hh] at hy
-      exact hδ hm.1 hy.1 hy.2 hq.2
-    · rw [uIcc_comm, uIcc_of_le hh] at hy
-      exact (defect_reverse _ _ _).symm.trans_le (hδ hq.1 hy.1 hy.2 hm.2)
+  · intro y₁ y₂ y₃ h₁ h₂ h₃ h₄
+    exact hδH (ht.1.trans h₁) h₂ h₃ (h₄.trans (hsub hm).2)
+  · intro y₁ y₂ y₃ h₁ h₂ h₃ h₄
+    exact hδ ((le_min hm.1 hq.1).trans h₁) h₂ h₃ (h₄.trans (max_le hm.2 hq.2))
 
 end DeterministicInsertion
