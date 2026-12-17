@@ -51,6 +51,7 @@ project:
 sources:
   - title: "A Constant-Competitive Algorithm for Online Metric TSP"
     authors: ["Jakub Tarnawski"]
+    id: "https://hexagonmath.org/2612.03605v1"
     type: "article"
     location: "All results; Appendix A describes the formalization"
     relationship: "formalizes"
@@ -62,7 +63,7 @@ sources:
       by tracing the formal proofs. The remaining results (among them Theorem 7.3 and the
       corollaries) were formalized later from proof plans, and the paper was revised to follow
       the formal proofs (see the AI disclosure in the paper and the automation section
-      below). The paper is being posted to Hexagon; its identifier will be added once available.
+      below).
     author_endorsement: "participated"
   - title: "Online Metric TSP: Beyond the sqrt(n) Barrier"
     authors: ["Yossi Azar", "Debmalya Panigrahi", "Or Vardi"]

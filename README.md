@@ -3,6 +3,7 @@
 This repository contains a Lean 4 formalization of all results of the paper
 
 > Jakub Tarnawski. *A Constant-Competitive Algorithm for Online Metric TSP.*
+> Hexagon [2612.03605v1](https://hexagonmath.org/2612.03605v1), 2026.
 
 The paper is included in the directory [paper](./paper): the PDF
 [online-tsp.pdf](./paper/online-tsp.pdf), its LaTeX source
